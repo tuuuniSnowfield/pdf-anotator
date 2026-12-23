@@ -39,6 +39,7 @@ export default class InkOnPdfPlugin extends Plugin {
     this.addCommand({ id: "ink-input-mode", name: "Cycle ink input mode", callback: () => {
       const inputMode = nextInputMode(this.inkSettings.inputMode);
       this.inkSettings = { ...this.inkSettings, inputMode };
+      this.syncTouchActions();
       void this.saveSettings();
       new Notice(`Ink input mode: ${inputMode}`);
     } });
@@ -86,7 +87,12 @@ export default class InkOnPdfPlugin extends Plugin {
 
   private applySettings() {
     for (const session of this.sessions.values()) session.setHidden(this.inkSettings.hideInk);
+    this.syncTouchActions();
     this.toolbar?.refresh();
+  }
+
+  private syncTouchActions() {
+    for (const session of this.sessions.values()) session.syncTouchAction();
   }
 
   private setTool(tool: StrokeStyle["tool"]) {
@@ -118,12 +124,13 @@ export default class InkOnPdfPlugin extends Plugin {
         style: () => this.style,
         inputMode: () => this.inkSettings.inputMode,
         penSeen: () => this.penSeen,
-        markPenSeen: () => { this.penSeen = true; },
+        markPenSeen: () => { this.penSeen = true; this.syncTouchActions(); },
         hideInk: () => this.inkSettings.hideInk,
         onChange: () => this.toolbar?.refresh(),
         onClose: () => { void autoBurn(this.app, file.path, this); }
       }));
     }
+    this.syncTouchActions();
     this.toolbar?.setVisible(leaves.length > 0);
     this.toolbar?.refresh();
   }

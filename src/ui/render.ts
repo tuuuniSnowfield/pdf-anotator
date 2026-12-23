@@ -9,8 +9,9 @@ export function drawInkStroke(ctx: CanvasRenderingContext2D, view: PageViewport,
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   if (points.length === 1) {
+    const factor = stroke.tool === "pen" ? 0.25 + stroke.points[0][2] * 0.75 : 1;
     ctx.beginPath();
-    ctx.arc(points[0][0], points[0][1], stroke.width * view.scale / 2, 0, Math.PI * 2);
+    ctx.arc(points[0][0], points[0][1], stroke.width * view.scale * factor / 2, 0, Math.PI * 2);
     ctx.fill();
     return;
   }

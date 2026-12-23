@@ -58,6 +58,10 @@ export class ViewerObserver {
     }
   }
 
+  syncTouchAction() {
+    for (const overlay of this.pages.values()) overlay.syncTouchAction();
+  }
+
   setHidden(hidden: boolean) {
     this.hidden = hidden;
     for (const overlay of this.pages.values()) overlay.setHidden(hidden);

@@ -126,6 +126,7 @@ export class PdfSession {
   snapshot(): InkSidecar { return this.history.value; }
 
   setHidden(hidden: boolean) { this.viewer?.setHidden(hidden); }
+  syncTouchAction() { this.viewer?.syncTouchAction(); }
 
   async close() {
     if (this.destroyed) return;

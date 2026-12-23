@@ -2,7 +2,7 @@ export class GestureGuard {
   private pointers = new Set<number>();
   private passed = false;
 
-  constructor(private canvas: HTMLCanvasElement) {}
+  constructor(private canvas: HTMLCanvasElement, private restingTouchAction: () => string) {}
 
   get passedThrough() { return this.passed; }
 
@@ -17,7 +17,7 @@ export class GestureGuard {
     this.pointers.delete(id);
     if (this.pointers.size === 0) {
       if (this.passed) this.stopPassThrough();
-      else this.canvas.style.touchAction = "pan-x pan-y pinch-zoom";
+      else this.canvas.style.touchAction = this.restingTouchAction();
     }
   }
 
@@ -37,7 +37,7 @@ export class GestureGuard {
   private stopPassThrough() {
     this.passed = false;
     this.canvas.style.pointerEvents = "auto";
-    this.canvas.style.touchAction = "pan-x pan-y pinch-zoom";
+    this.canvas.style.touchAction = this.restingTouchAction();
     window.removeEventListener("pointerup", this.onWindowUp, true);
     window.removeEventListener("pointercancel", this.onWindowUp, true);
   }

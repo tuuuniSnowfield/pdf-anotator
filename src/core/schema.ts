@@ -82,9 +82,9 @@ function parsePoint(value: unknown): InkPoint {
   return [value[0], value[1], value[2]];
 }
 
-function record(value: unknown): Record<string, any> {
+function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) invalid();
-  return value as Record<string, any>;
+  return value as Record<string, unknown>;
 }
 
 function invalid(): never {

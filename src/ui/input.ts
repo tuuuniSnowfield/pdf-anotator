@@ -23,12 +23,20 @@ export class InkInput {
   private gesture: GestureGuard;
 
   constructor(private canvas: HTMLCanvasElement, private context: InputContext) {
-    this.gesture = new GestureGuard(canvas);
+    this.gesture = new GestureGuard(canvas, () => this.restingTouchAction());
     canvas.addEventListener("pointerdown", this.onDown);
     canvas.addEventListener("pointermove", this.onMove);
     canvas.addEventListener("pointerup", this.onUp);
     canvas.addEventListener("pointercancel", this.onCancel);
     canvas.addEventListener("lostpointercapture", this.onLostCapture);
+    this.syncTouchAction();
+  }
+
+  syncTouchAction() {
+    if (this.activeId === null && !this.gesture.passedThrough) this.canvas.style.touchAction = this.restingTouchAction();
+  }
+  private restingTouchAction() {
+    return allowsPointer(this.context.inputMode(), "touch", this.context.penSeen()) ? "none" : "pan-x pan-y pinch-zoom";
   }
 
   private onDown = (event: PointerEvent) => {
