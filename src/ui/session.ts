@@ -1,4 +1,4 @@
-import { App, TFile } from "obsidian";
+import type { App, TFile } from "obsidian";
 import { SidecarHistory } from "../core/history";
 import { readPageMetrics } from "../core/metrics";
 import { addStroke, emptySidecar, eraseStrokeAt } from "../core/schema";
