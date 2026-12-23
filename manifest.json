@@ -1,0 +1,10 @@
+{
+  "id": "ink-on-pdf",
+  "name": "Ink on PDF",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Desktop-only stylus and finger ink overlays for Obsidian PDF pages, with sidecar storage and PDF export.",
+  "author": "tuuuniSnowfield",
+  "authorUrl": "https://github.com/tuuuniSnowfield",
+  "isDesktopOnly": true
+}

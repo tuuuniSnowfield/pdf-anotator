@@ -1,0 +1,6 @@
+.ink-on-pdf-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  touch-action: none;
+}
