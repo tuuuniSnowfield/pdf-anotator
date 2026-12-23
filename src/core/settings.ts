@@ -32,7 +32,7 @@ export function normalizeSettings(value: Partial<InkSettings> | null | undefined
   const position = input.toolbarPosition;
   return {
     inputMode: mode === "pen" || mode === "finger" ? mode : "auto",
-    exportFolder: typeof input.exportFolder === "string" && input.exportFolder.trim()
+    exportFolder: typeof input.exportFolder === "string"
       ? input.exportFolder : DEFAULT_SETTINGS.exportFolder,
     filenamePattern: typeof input.filenamePattern === "string" && input.filenamePattern.trim()
       ? input.filenamePattern : DEFAULT_SETTINGS.filenamePattern,

@@ -12,6 +12,7 @@ export interface SessionOptions {
   inputMode?: () => InputMode;
   penSeen?: () => boolean;
   markPenSeen?: () => void;
+  hideInk?: () => boolean;
   onChange?: () => void;
 }
 
@@ -50,6 +51,7 @@ export class PdfSession {
         markPenSeen: () => this.options.markPenSeen?.()
       };
       this.viewer = new ViewerObserver(this.root, metrics, context);
+      this.viewer.setHidden(this.options.hideInk?.() ?? false);
     } catch (error) {
       if (!this.destroyed) new Notice(`Ink on PDF: ${this.file.path}: ${this.errorMessage(error)}`);
     }
@@ -120,6 +122,8 @@ export class PdfSession {
   }
 
   snapshot(): InkSidecar { return this.history.value; }
+
+  setHidden(hidden: boolean) { this.viewer?.setHidden(hidden); }
 
   async close() {
     if (this.destroyed) return;

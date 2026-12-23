@@ -23,5 +23,6 @@ describe("touch input policy", () => {
     expect(nextInputMode("finger")).toBe("auto");
     expect(normalizeSettings({ inputMode: "invalid" as never, autosaveInterval: 10 }).inputMode).toBe("auto");
     expect(normalizeSettings({ autosaveInterval: 10 }).autosaveInterval).toBe(250);
+    expect(normalizeSettings({ exportFolder: "" }).exportFolder).toBe("");
   });
 });

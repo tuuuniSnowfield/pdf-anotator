@@ -74,6 +74,11 @@ export class InkOverlay {
     return [x, y, Math.min(1, Math.max(0, event.pressure || 0.5))];
   }
 
+  setHidden(hidden: boolean) {
+    this.canvas.hidden = hidden;
+    if (!hidden) this.sync();
+  }
+
   destroy() {
     this.input.destroy();
     this.resize.disconnect();

@@ -2,7 +2,8 @@ import { FileView, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { nextInputMode } from "./core/input";
 import { InkSettings, normalizeSettings } from "./core/settings";
 import type { StrokeStyle } from "./core/types";
-import { exportSession } from "./ui/export";
+import { exportCurrent } from "./ui/export-command";
+import { InkSettingsTab } from "./ui/settings";
 import { PdfSession } from "./ui/session";
 import { InkToolbar } from "./ui/toolbar";
 
@@ -27,7 +28,7 @@ export default class InkOnPdfPlugin extends Plugin {
       this.setTool(this.style.tool === "eraser" ? "pen" : "eraser");
     } });
     this.addCommand({ id: "ink-export", name: "Export current PDF with ink", callback: () => {
-      void this.exportCurrent();
+      void exportCurrent(this.app, this.activeSession(), this.settings);
     } });
     this.addCommand({ id: "ink-input-mode", name: "Cycle ink input mode", callback: () => {
       const inputMode = nextInputMode(this.settings.inputMode);
@@ -36,6 +37,7 @@ export default class InkOnPdfPlugin extends Plugin {
       new Notice(`Ink input mode: ${inputMode}`);
     } });
     this.toolbar = this.createToolbar();
+    this.addSettingTab(new InkSettingsTab(this.app, this, this));
     this.app.workspace.onLayoutReady(() => this.refresh());
     window.addEventListener("beforeunload", this.flush);
   }
@@ -61,22 +63,20 @@ export default class InkOnPdfPlugin extends Plugin {
     });
   }
 
-  private async exportCurrent() {
-    const session = this.activeSession();
-    if (!session) {
-      new Notice("Open a PDF before exporting ink.");
-      return;
-    }
-    try {
-      const result = await exportSession(this.app, session, this.settings);
-      new Notice(`Ink exported to ${result.path}`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      new Notice(`Ink export failed: ${message}`);
-    }
+  private saveSettings() { return this.saveData(this.settings); }
+
+  getSettings(): InkSettings { return this.settings; }
+
+  updateSettings(patch: Partial<InkSettings>) {
+    this.settings = normalizeSettings({ ...this.settings, ...patch });
+    void this.saveSettings();
+    this.applySettings();
   }
 
-  private saveSettings() { return this.saveData(this.settings); }
+  private applySettings() {
+    for (const session of this.sessions.values()) session.setHidden(this.settings.hideInk);
+    this.toolbar?.refresh();
+  }
 
   private setTool(tool: StrokeStyle["tool"]) {
     this.style = { ...this.style, tool, opacity: tool === "highlighter" ? 0.35 : 1 };
@@ -108,6 +108,7 @@ export default class InkOnPdfPlugin extends Plugin {
         inputMode: () => this.settings.inputMode,
         penSeen: () => this.penSeen,
         markPenSeen: () => { this.penSeen = true; },
+        hideInk: () => this.settings.hideInk,
         onChange: () => this.toolbar?.refresh()
       }));
     }

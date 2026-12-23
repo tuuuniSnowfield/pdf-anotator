@@ -5,6 +5,7 @@ export class ViewerObserver {
   private observer: MutationObserver;
   private pages = new Map<HTMLElement, InkOverlay>();
   private viewers = new Set<HTMLElement>();
+  private hidden = false;
 
   constructor(private root: HTMLElement, private metrics: PageMetrics[],
     private context: OverlayContext) {
@@ -38,8 +39,15 @@ export class ViewerObserver {
       const number = Number.parseInt(page.dataset.pageNumber ?? "", 10) || index + 1;
       const metrics = this.metrics[number - 1];
       if (!metrics) return;
-      this.pages.set(page, new InkOverlay(source, page, number, metrics, this.context));
+      const overlay = new InkOverlay(source, page, number, metrics, this.context);
+      overlay.setHidden(this.hidden);
+      this.pages.set(page, overlay);
     });
+  }
+
+  setHidden(hidden: boolean) {
+    this.hidden = hidden;
+    for (const overlay of this.pages.values()) overlay.setHidden(hidden);
   }
 
   destroy() {
