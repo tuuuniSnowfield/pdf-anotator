@@ -34,4 +34,7 @@ export interface OverlayContext {
   addStroke(page: number, stroke: InkStroke): void;
   eraseAt(page: number, point: InkPoint, radius: number): void;
   currentStyle(): StrokeStyle;
+  inputMode(): InputMode;
+  penSeen(): boolean;
+  markPenSeen(): void;
 }

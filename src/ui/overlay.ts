@@ -1,7 +1,7 @@
 import { PageViewport, viewportForRect } from "../core/geometry";
 import type { InkPoint, InkStroke, OverlayContext, PageMetrics } from "../core/types";
 import { InkInput } from "./input";
-import { drawInkStroke } from "./render";
+import { drawStrokes } from "./render";
 
 export class InkOverlay {
   readonly canvas: HTMLCanvasElement;
@@ -31,7 +31,10 @@ export class InkOverlay {
       addStroke: (stroke) => this.context.addStroke(this.pageNumber, stroke),
       eraseAt: (point, radius) => this.context.eraseAt(this.pageNumber, point, radius),
       setActiveStroke: (stroke) => { this.activeStroke = stroke; },
-      repaint: () => this.repaint()
+      repaint: () => this.repaint(),
+      inputMode: () => this.context.inputMode(),
+      penSeen: () => this.context.penSeen(),
+      markPenSeen: () => this.context.markPenSeen()
     });
     this.resize = new ResizeObserver(() => this.sync());
     this.resize.observe(source);
@@ -59,11 +62,9 @@ export class InkOverlay {
   repaint() {
     this.ctx.clearRect(0, 0, this.width, this.height);
     if (!this.viewport) return;
-    for (const stroke of this.context.getStrokes(this.pageNumber)) {
-      drawInkStroke(this.ctx, this.viewport, stroke);
-    }
-    if (this.activeStroke) drawInkStroke(this.ctx, this.viewport, this.activeStroke);
-    this.ctx.globalAlpha = 1;
+    const strokes = [...this.context.getStrokes(this.pageNumber)];
+    if (this.activeStroke) strokes.push(this.activeStroke);
+    drawStrokes(this.ctx, this.viewport, strokes, this.width, this.height);
   }
 
   private toPoint(event: PointerEvent): InkPoint | null {

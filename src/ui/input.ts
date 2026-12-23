@@ -1,4 +1,6 @@
-import type { InkPoint, InkStroke, StrokeStyle } from "../core/types";
+import { allowsPointer } from "../core/input";
+import type { InkPoint, InkStroke, InputMode, StrokeStyle } from "../core/types";
+import { GestureGuard } from "./gesture";
 
 export interface InputContext {
   toPoint(event: PointerEvent): InkPoint | null;
@@ -7,6 +9,9 @@ export interface InputContext {
   eraseAt(point: InkPoint, radius: number): void;
   setActiveStroke(stroke: InkStroke | null): void;
   repaint(): void;
+  inputMode(): InputMode;
+  penSeen(): boolean;
+  markPenSeen(): void;
 }
 
 export class InkInput {
@@ -15,8 +20,10 @@ export class InkInput {
   private style: StrokeStyle | null = null;
   private mode: "draw" | "erase" = "draw";
   private temporary = false;
+  private gesture: GestureGuard;
 
   constructor(private canvas: HTMLCanvasElement, private context: InputContext) {
+    this.gesture = new GestureGuard(canvas);
     canvas.addEventListener("pointerdown", this.onDown);
     canvas.addEventListener("pointermove", this.onMove);
     canvas.addEventListener("pointerup", this.onUp);
@@ -25,15 +32,23 @@ export class InkInput {
   }
 
   private onDown = (event: PointerEvent) => {
-    if (event.pointerType !== "pen") return;
-    if (this.activeId !== null) {
-      this.cancel();
+    if (event.pointerType === "pen") this.context.markPenSeen();
+    const allowed = allowsPointer(this.context.inputMode(), event.pointerType, this.context.penSeen());
+    if (this.activeId !== null || allowed) {
+      if (this.gesture.add(event.pointerId)) {
+        this.cancel();
+        return;
+      }
+    }
+    if (!allowed || this.gesture.passedThrough) return;
+    const point = this.context.toPoint(event);
+    if (!point) {
+      this.gesture.remove(event.pointerId);
       return;
     }
-    const point = this.context.toPoint(event);
-    if (!point) return;
     const style = this.context.currentStyle();
     event.preventDefault();
+    this.canvas.style.touchAction = "none";
     this.activeId = event.pointerId;
     this.canvas.setPointerCapture(event.pointerId);
     this.style = style;
@@ -54,7 +69,7 @@ export class InkInput {
   }
 
   private onMove = (event: PointerEvent) => {
-    if (event.pointerId !== this.activeId) return;
+    if (this.gesture.passedThrough || event.pointerId !== this.activeId) return;
     const point = this.context.toPoint(event);
     if (!point) return;
     event.preventDefault();
@@ -72,13 +87,13 @@ export class InkInput {
         this.temporary = false;
         this.startStroke(point);
       }
-    } else if (this.stroke) {
-      this.stroke.points.push(point);
-    }
+    } else if (this.stroke) this.stroke.points.push(point);
     this.context.repaint();
   };
 
   private onUp = (event: PointerEvent) => {
+    if (this.gesture.passedThrough) return;
+    this.gesture.remove(event.pointerId);
     if (event.pointerId !== this.activeId) return;
     const point = this.context.toPoint(event);
     if (point && this.mode === "erase") this.context.eraseAt(point, this.style?.width ?? 1);
@@ -87,16 +102,18 @@ export class InkInput {
   };
 
   private onCancel = (event: PointerEvent) => {
+    if (this.gesture.passedThrough) return;
+    this.gesture.remove(event.pointerId);
     if (event.pointerId === this.activeId) this.cancel();
   };
 
   private onLostCapture = (event: PointerEvent) => {
+    if (this.gesture.passedThrough) return;
+    this.gesture.remove(event.pointerId);
     if (event.pointerId === this.activeId) this.cancel();
   };
 
-  cancel() {
-    this.finish(false);
-  }
+  cancel() { this.finish(false); }
 
   private finish(save: boolean) {
     const id = this.activeId;
@@ -114,6 +131,7 @@ export class InkInput {
 
   destroy() {
     this.cancel();
+    this.gesture.destroy();
     this.canvas.removeEventListener("pointerdown", this.onDown);
     this.canvas.removeEventListener("pointermove", this.onMove);
     this.canvas.removeEventListener("pointerup", this.onUp);

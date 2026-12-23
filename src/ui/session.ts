@@ -3,12 +3,16 @@ import { SidecarHistory } from "../core/history";
 import { readPageMetrics } from "../core/metrics";
 import { addStroke, emptySidecar, eraseStrokeAt } from "../core/schema";
 import { loadSidecar, saveSidecar } from "../core/sidecar";
-import type { InkPoint, InkSidecar, InkStroke, OverlayContext, StrokeStyle } from "../core/types";
+import type { InkSidecar, InputMode, OverlayContext, StrokeStyle } from "../core/types";
 import { ViewerObserver } from "./viewer";
 
 export interface SessionOptions {
   autosaveInterval?: () => number;
   style?: () => StrokeStyle;
+  inputMode?: () => InputMode;
+  penSeen?: () => boolean;
+  markPenSeen?: () => void;
+  onChange?: () => void;
 }
 
 export class PdfSession {
@@ -40,7 +44,10 @@ export class PdfSession {
         eraseAt: (page, point, radius) => this.commit(eraseStrokeAt(this.history.value, page, point, radius)),
         currentStyle: () => this.options.style?.() ?? {
           tool: "pen", color: "#d20f39", width: 2.5, opacity: 1
-        }
+        },
+        inputMode: () => this.options.inputMode?.() ?? "auto",
+        penSeen: () => this.options.penSeen?.() ?? false,
+        markPenSeen: () => this.options.markPenSeen?.()
       };
       this.viewer = new ViewerObserver(this.root, metrics, context);
     } catch (error) {
@@ -54,6 +61,7 @@ export class PdfSession {
     this.dirty = true;
     this.viewer?.refresh();
     this.scheduleSave();
+    this.options.onChange?.();
   }
 
   undo() {
@@ -72,6 +80,7 @@ export class PdfSession {
     this.dirty = true;
     this.viewer?.refresh();
     this.scheduleSave();
+    this.options.onChange?.();
   }
 
   private scheduleSave() {
