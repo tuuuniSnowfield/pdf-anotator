@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build, test, and check project
+        run: npm run verify
+      - name: Audit dependencies
+        run: npm audit --omit=dev && npm audit
+      - name: Build test package
+        run: npm run package
+      - name: Upload installable plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: ink-on-pdf
+          path: dist/ink-on-pdf
+          if-no-files-found: error

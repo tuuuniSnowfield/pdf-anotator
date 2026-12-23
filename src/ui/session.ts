@@ -1,21 +1,12 @@
-import { App, Notice, TFile } from "obsidian";
+import type { App, TFile } from "obsidian";
 import { SidecarHistory } from "../core/history";
 import { readPageMetrics } from "../core/metrics";
 import { addStroke, emptySidecar, eraseStrokeAt } from "../core/schema";
 import { loadSidecar, saveSidecar } from "../core/sidecar";
-import type { InkSidecar, InputMode, OverlayContext, StrokeStyle } from "../core/types";
+import type { InkSidecar, OverlayContext } from "../core/types";
+import { notifyError } from "./errors";
+import type { SessionOptions } from "./session-options";
 import { ViewerObserver } from "./viewer";
-
-export interface SessionOptions {
-  autosaveInterval?: () => number;
-  style?: () => StrokeStyle;
-  inputMode?: () => InputMode;
-  penSeen?: () => boolean;
-  markPenSeen?: () => void;
-  hideInk?: () => boolean;
-  onChange?: () => void;
-  onClose?: () => void;
-}
 
 export class PdfSession {
   private viewer: ViewerObserver | null = null;
@@ -25,6 +16,7 @@ export class PdfSession {
   private revision = 0;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private savePromise: Promise<boolean> | null = null;
+  private closePromise: Promise<boolean> | null = null;
 
   constructor(private app: App, readonly file: TFile, private root: HTMLElement,
     private options: SessionOptions = {}) {
@@ -51,10 +43,11 @@ export class PdfSession {
         penSeen: () => this.options.penSeen?.() ?? false,
         markPenSeen: () => this.options.markPenSeen?.()
       };
-      this.viewer = new ViewerObserver(this.root, metrics, context);
+      this.viewer = new ViewerObserver(this.root, metrics, context,
+        (error) => notifyError(`Ink on PDF viewer ${this.file.path}`, error));
       this.viewer.setHidden(this.options.hideInk?.() ?? false);
     } catch (error) {
-      if (!this.destroyed) new Notice(`Ink on PDF: ${this.file.path}: ${this.errorMessage(error)}`);
+      if (!this.destroyed) notifyError(`Ink on PDF: ${this.file.path}`, error);
     }
   }
 
@@ -62,16 +55,11 @@ export class PdfSession {
     if (this.history.commit(next)) this.changed();
   }
 
-  undo() {
-    if (this.history.undo()) this.changed();
-  }
-
-  redo() {
-    if (this.history.redo()) this.changed();
-  }
-
+  undo() { if (this.history.undo()) this.changed(); }
+  redo() { if (this.history.redo()) this.changed(); }
   canUndo() { return this.history.canUndo(); }
   canRedo() { return this.history.canRedo(); }
+  get closed() { return this.destroyed; }
 
   private changed() {
     this.revision++;
@@ -118,28 +106,42 @@ export class PdfSession {
       if (this.revision === revision) this.dirty = false;
       return true;
     } catch (error) {
-      new Notice(`Ink on PDF could not save ${this.file.path}: ${this.errorMessage(error)}`);
+      notifyError(`Ink on PDF could not save ${this.file.path}`, error);
       return false;
     }
   }
 
-  snapshot(): InkSidecar { return this.history.value; }
-
   setHidden(hidden: boolean) { this.viewer?.setHidden(hidden); }
   syncTouchAction() { this.viewer?.syncTouchAction(); }
 
-  async close() {
-    if (this.destroyed) return;
-    this.destroyed = true;
-    if (this.saveTimer !== null) clearTimeout(this.saveTimer);
-    this.saveTimer = null;
-    this.viewer?.destroy();
-    this.viewer = null;
-    const saved = await this.flush();
-    if (saved) this.options.onClose?.();
+  close(): Promise<boolean> {
+    if (!this.closePromise) {
+      this.closePromise = this.finishClose().catch((error) => {
+        notifyError(`Ink on PDF could not close ${this.file.path}`, error);
+        return false;
+      }).then((saved) => {
+        if (!saved) this.closePromise = null;
+        return saved;
+      });
+    }
+    return this.closePromise;
   }
 
-  private errorMessage(error: unknown) {
-    return error instanceof Error ? error.message : String(error);
+  private async finishClose(): Promise<boolean> {
+    if (!this.destroyed) {
+      this.destroyed = true;
+      if (this.saveTimer !== null) clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+      this.viewer?.destroy();
+      this.viewer = null;
+    }
+    try {
+      const saved = await this.flush();
+      if (saved) await this.options.onClose?.();
+      return saved;
+    } catch (error) {
+      notifyError(`Ink on PDF could not close ${this.file.path}`, error);
+      return false;
+    }
   }
 }

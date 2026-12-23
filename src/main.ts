@@ -1,29 +1,33 @@
 import { FileView, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { nextInputMode } from "./core/input";
 import { InkSettings, normalizeSettings } from "./core/settings";
+import { TaskQueue } from "./core/task-queue";
 import type { StrokeStyle } from "./core/types";
 import { autoBurn } from "./ui/batch";
 import { runBatchCommand } from "./ui/batch-command";
+import { notifyError } from "./ui/errors";
 import { exportCurrent } from "./ui/export-command";
 import { InkSettingsTab } from "./ui/settings";
 import { PdfSession } from "./ui/session";
-import { InkToolbar } from "./ui/toolbar";
+import { createInkToolbar } from "./ui/toolbar-factory";
 
 export default class InkOnPdfPlugin extends Plugin {
   private sessions = new Map<WorkspaceLeaf, PdfSession>();
   private inkSettings = normalizeSettings(null);
   private style: StrokeStyle = { tool: "pen", color: "#d20f39", width: 2.5, opacity: 1 };
-  private toolbar: InkToolbar | null = null;
+  private toolbar: ReturnType<typeof createInkToolbar> | null = null;
   private penSeen = false;
+  private refreshQueue = new TaskQueue();
+  private unloading = false;
   private flush = () => {
     for (const session of this.sessions.values()) void session.flush();
   };
 
   async onload() {
     this.inkSettings = normalizeSettings(await this.loadData());
-    this.registerEvent(this.app.workspace.on("layout-change", () => this.refresh()));
-    this.registerEvent(this.app.workspace.on("file-open", () => this.refresh()));
-    this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.refresh()));
+    this.registerEvent(this.app.workspace.on("layout-change", () => { void this.requestRefresh(); }));
+    this.registerEvent(this.app.workspace.on("file-open", () => { void this.requestRefresh(); }));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => { void this.requestRefresh(); }));
     this.addCommand({ id: "ink-undo", name: "Undo ink", callback: () => this.activeSession()?.undo() });
     this.addCommand({ id: "ink-redo", name: "Redo ink", callback: () => this.activeSession()?.redo() });
     this.addCommand({ id: "ink-pen", name: "Use ink pen", callback: () => this.setTool("pen") });
@@ -43,35 +47,25 @@ export default class InkOnPdfPlugin extends Plugin {
       void this.saveSettings();
       new Notice(`Ink input mode: ${inputMode}`);
     } });
-    this.toolbar = this.createToolbar();
+    this.toolbar = createInkToolbar({
+      getStyle: () => this.style,
+      setStyle: (style) => { this.style = style; },
+      getSession: () => this.activeSession(),
+      settings: this.inkSettings,
+      onSettings: (patch) => this.updateSettings(patch)
+    });
     this.addSettingTab(new InkSettingsTab(this.app, this, this));
-    this.app.workspace.onLayoutReady(() => this.refresh());
+    this.app.workspace.onLayoutReady(() => { void this.requestRefresh(); });
     window.addEventListener("beforeunload", this.flush);
   }
 
-  private createToolbar() {
-    return new InkToolbar({
-      getStyle: () => this.style,
-      setStyle: (style) => { this.style = style; },
-      undo: () => this.activeSession()?.undo(),
-      redo: () => this.activeSession()?.redo(),
-      canUndo: () => this.activeSession()?.canUndo() ?? false,
-      canRedo: () => this.activeSession()?.canRedo() ?? false,
-      position: this.inkSettings.toolbarPosition,
-      collapsed: this.inkSettings.toolbarCollapsed,
-      onPosition: (toolbarPosition) => {
-        this.inkSettings = { ...this.inkSettings, toolbarPosition };
-        void this.saveSettings();
-      },
-      onCollapsed: (toolbarCollapsed) => {
-        this.inkSettings = { ...this.inkSettings, toolbarCollapsed };
-        void this.saveSettings();
-      }
+  private requestRefresh(): Promise<void> {
+    return this.refreshQueue.add(() => this.refresh()).catch((error) => {
+      notifyError("Ink on PDF could not refresh PDF sessions", error);
     });
   }
 
   private saveSettings() { return this.saveData(this.inkSettings); }
-
   getSettings(): InkSettings { return this.inkSettings; }
 
   async saveHashes(exportHashes: Record<string, string>) {
@@ -102,20 +96,24 @@ export default class InkOnPdfPlugin extends Plugin {
 
   private activeSession() {
     const leaf = this.app.workspace.activeLeaf;
-    return leaf ? this.sessions.get(leaf) : undefined;
+    const session = leaf ? this.sessions.get(leaf) : undefined;
+    return session && !session.closed ? session : undefined;
   }
 
   private fileFor(leaf: WorkspaceLeaf): TFile | null {
     return leaf.view instanceof FileView ? leaf.view.file : null;
   }
 
-  private refresh() {
-    const leaves = this.app.workspace.getLeavesOfType("pdf");
-    for (const [leaf, session] of this.sessions) {
-      if (leaves.includes(leaf) && session.file.path === this.fileFor(leaf)?.path) continue;
-      this.sessions.delete(leaf);
-      void session.close();
+  private async refresh() {
+    if (this.unloading) return;
+    let leaves = this.app.workspace.getLeavesOfType("pdf");
+    for (const [leaf, session] of [...this.sessions]) {
+      if (!session.closed && leaves.includes(leaf) && session.file.path === this.fileFor(leaf)?.path) continue;
+      const saved = await session.close();
+      if (saved || this.unloading) this.sessions.delete(leaf);
     }
+    if (this.unloading) return;
+    leaves = this.app.workspace.getLeavesOfType("pdf");
     for (const leaf of leaves) {
       if (this.sessions.has(leaf)) continue;
       const file = this.fileFor(leaf);
@@ -127,7 +125,7 @@ export default class InkOnPdfPlugin extends Plugin {
         markPenSeen: () => { this.penSeen = true; this.syncTouchActions(); },
         hideInk: () => this.inkSettings.hideInk,
         onChange: () => this.toolbar?.refresh(),
-        onClose: () => { void autoBurn(this.app, file.path, this); }
+        onClose: () => autoBurn(this.app, file.path, this)
       }));
     }
     this.syncTouchActions();
@@ -135,10 +133,12 @@ export default class InkOnPdfPlugin extends Plugin {
     this.toolbar?.refresh();
   }
 
-  onunload() {
+  async onunload() {
+    this.unloading = true;
     window.removeEventListener("beforeunload", this.flush);
     this.toolbar?.destroy();
-    for (const session of this.sessions.values()) void session.close();
-    this.sessions.clear();
+    for (const [leaf, session] of [...this.sessions]) {
+      if (await session.close()) this.sessions.delete(leaf);
+    }
   }
 }

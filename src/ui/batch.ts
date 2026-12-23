@@ -1,6 +1,6 @@
 import { App, Notice } from "obsidian";
-import { hasChanged, withHash } from "../core/delta";
-import { isSidecarPath, outputPath, pdfPathForSidecar } from "../core/export";
+import { shouldSkipExport, withHash } from "../core/delta";
+import { claimOutputPath, isSidecarPath, outputPath, pdfPathForSidecar } from "../core/export";
 import { sidecarPath } from "../core/schema";
 import { exportFile } from "./export";
 import { ExportHost, recordExport } from "./export-state";
@@ -23,11 +23,9 @@ export async function exportAll(app: App, host: ExportHost): Promise<BatchItem[]
     const pdfPath = pdfPathForSidecar(sidecar);
     try {
       const destination = outputPath(pdfPath, settings.exportFolder, settings.filenamePattern);
-      const previous = destinations.get(destination);
-      if (previous) throw new Error(`Duplicate destination also used by ${previous}`);
-      destinations.set(destination, pdfPath);
+      claimOutputPath(destinations, destination, pdfPath);
       const raw = await app.vault.adapter.read(sidecar);
-      if (!hasChanged(sidecar, raw, hashes) && await app.vault.adapter.exists(destination)) {
+      if (shouldSkipExport(sidecar, raw, hashes, await app.vault.adapter.exists(destination))) {
         items.push({ path: pdfPath, status: "skipped" });
         continue;
       }

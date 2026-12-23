@@ -5,6 +5,8 @@ export interface TextStore {
   exists(path: string): Promise<boolean>;
   read(path: string): Promise<string>;
   write(path: string, data: string): Promise<void>;
+  rename?(oldPath: string, newPath: string): Promise<void>;
+  remove?(path: string): Promise<void>;
 }
 
 export interface LoadedSidecar {
@@ -28,7 +30,21 @@ export async function loadSidecar(store: TextStore, pdfPath: string, required = 
 }
 
 export async function saveSidecar(store: TextStore, pdfPath: string, data: InkSidecar): Promise<string> {
+  const path = sidecarPath(pdfPath);
   const raw = serializeSidecar(data);
-  await store.write(sidecarPath(pdfPath), raw);
+  if (!store.rename) throw new Error("Atomic sidecar writes require vault rename support");
+  const temporary = `${path}.tmp-${temporarySuffix()}`;
+  try {
+    await store.write(temporary, raw);
+    await store.rename(temporary, path);
+  } catch (error) {
+    if (store.remove) await store.remove(temporary).catch(() => undefined);
+    throw error;
+  }
   return raw;
+}
+
+function temporarySuffix(): string {
+  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
