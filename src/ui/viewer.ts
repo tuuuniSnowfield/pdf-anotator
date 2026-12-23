@@ -6,16 +6,30 @@ export class ViewerObserver {
   private pages = new Map<HTMLElement, InkOverlay>();
   private viewers = new Set<HTMLElement>();
   private hidden = false;
+  private failed = false;
 
   constructor(private root: HTMLElement, private metrics: PageMetrics[],
-    private context: OverlayContext) {
-    this.observer = new MutationObserver(() => this.scan());
+    private context: OverlayContext, private onError: (error: unknown) => void) {
+    this.observer = new MutationObserver(() => this.runScan());
     this.observer.observe(root, { childList: true, subtree: true });
-    this.scan();
+    this.runScan();
   }
 
   refresh() {
-    this.scan();
+    this.failed = false;
+    this.observer.observe(this.root, { childList: true, subtree: true });
+    this.runScan();
+  }
+
+  private runScan() {
+    if (this.failed) return;
+    try {
+      this.scan();
+    } catch (error) {
+      this.failed = true;
+      this.observer.disconnect();
+      this.onError(error);
+    }
   }
 
   private scan() {
@@ -68,6 +82,7 @@ export class ViewerObserver {
   }
 
   destroy() {
+    this.failed = true;
     this.observer.disconnect();
     for (const overlay of this.pages.values()) overlay.destroy();
     this.pages.clear();
