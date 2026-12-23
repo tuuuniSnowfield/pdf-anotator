@@ -35,6 +35,7 @@ describe("ink sidecars", () => {
     const store = new MemoryStore();
     const missing = await loadSidecar(store, "notes.pdf");
     expect(missing.data.pages).toEqual([]);
+    await expect(loadSidecar(store, "notes.pdf", true)).rejects.toThrow("Missing sidecar");
     const data = addStroke(missing.data, 2, stroke);
     await saveSidecar(store, "notes.pdf", data);
     expect((await loadSidecar(store, "notes.pdf")).data).toEqual(data);

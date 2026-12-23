@@ -20,7 +20,7 @@ export class InkOverlay {
     this.canvas.className = "ink-on-pdf-overlay";
     this.canvas.setAttribute("aria-hidden", "true");
     const host = source.parentElement ?? page;
-    host.classList.add("ink-on-pdf-host");
+    if (window.getComputedStyle(host).position === "static") host.classList.add("ink-on-pdf-host");
     host.appendChild(this.canvas);
     const ctx = this.canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D is unavailable");

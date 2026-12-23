@@ -27,15 +27,22 @@ export class ViewerObserver {
       this.observer.observe(viewer, { childList: true, subtree: true });
     }
     const pages = Array.from(this.root.querySelectorAll<HTMLElement>(".pdf-page"));
+    const seen = new Set<HTMLElement>();
     pages.forEach((page, index) => {
-      const source = page.querySelector<HTMLCanvasElement>("canvas:not(.ink-on-pdf-overlay)");
-      if (!source) return;
+      seen.add(page);
       const previous = this.pages.get(page);
+      const source = page.querySelector<HTMLCanvasElement>("canvas:not(.ink-on-pdf-overlay)");
+      if (!source) {
+        previous?.destroy();
+        this.pages.delete(page);
+        return;
+      }
       if (previous?.source === source) {
         previous.sync();
         return;
       }
       previous?.destroy();
+      this.pages.delete(page);
       const number = Number.parseInt(page.dataset.pageNumber ?? "", 10) || index + 1;
       const metrics = this.metrics[number - 1];
       if (!metrics) return;
@@ -43,6 +50,12 @@ export class ViewerObserver {
       overlay.setHidden(this.hidden);
       this.pages.set(page, overlay);
     });
+    for (const [page, overlay] of this.pages) {
+      if (!seen.has(page)) {
+        overlay.destroy();
+        this.pages.delete(page);
+      }
+    }
   }
 
   setHidden(hidden: boolean) {

@@ -14,6 +14,7 @@ export interface SessionOptions {
   markPenSeen?: () => void;
   hideInk?: () => boolean;
   onChange?: () => void;
+  onClose?: () => void;
 }
 
 export class PdfSession {
@@ -58,26 +59,21 @@ export class PdfSession {
   }
 
   private commit(next: InkSidecar) {
-    if (!this.history.commit(next)) return;
-    this.revision++;
-    this.dirty = true;
-    this.viewer?.refresh();
-    this.scheduleSave();
-    this.options.onChange?.();
+    if (this.history.commit(next)) this.changed();
   }
 
   undo() {
-    if (this.history.undo()) this.commitHistory();
+    if (this.history.undo()) this.changed();
   }
 
   redo() {
-    if (this.history.redo()) this.commitHistory();
+    if (this.history.redo()) this.changed();
   }
 
   canUndo() { return this.history.canUndo(); }
   canRedo() { return this.history.canRedo(); }
 
-  private commitHistory() {
+  private changed() {
     this.revision++;
     this.dirty = true;
     this.viewer?.refresh();
@@ -110,6 +106,12 @@ export class PdfSession {
     return this.savePromise;
   }
 
+  async flush(): Promise<boolean> {
+    let saved = await this.save();
+    while (saved && this.dirty) saved = await this.save();
+    return saved;
+  }
+
   private async writeSnapshot(snapshot: InkSidecar, revision: number): Promise<boolean> {
     try {
       await saveSidecar(this.app.vault.adapter, this.file.path, snapshot);
@@ -132,7 +134,8 @@ export class PdfSession {
     this.saveTimer = null;
     this.viewer?.destroy();
     this.viewer = null;
-    await this.save();
+    const saved = await this.flush();
+    if (saved) this.options.onClose?.();
   }
 
   private errorMessage(error: unknown) {

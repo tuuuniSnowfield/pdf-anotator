@@ -12,9 +12,12 @@ export interface LoadedSidecar {
   raw: string | null;
 }
 
-export async function loadSidecar(store: TextStore, pdfPath: string): Promise<LoadedSidecar> {
+export async function loadSidecar(store: TextStore, pdfPath: string, required = false): Promise<LoadedSidecar> {
   const path = sidecarPath(pdfPath);
-  if (!(await store.exists(path))) return { data: emptySidecar(pdfPath), raw: null };
+  if (!(await store.exists(path))) {
+    if (required) throw new Error(`Missing sidecar ${path}`);
+    return { data: emptySidecar(pdfPath), raw: null };
+  }
   const raw = await store.read(path);
   try {
     return { data: parseSidecar(raw), raw };

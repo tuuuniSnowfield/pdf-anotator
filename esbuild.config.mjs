@@ -12,6 +12,7 @@ const options = {
   outfile: "main.js",
   sourcemap: watch ? "inline" : false,
   treeShaking: true,
+  minify: true,
   logLevel: "info"
 };
 
