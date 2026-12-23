@@ -1,13 +1,19 @@
 import { App, Notice, TFile } from "obsidian";
+import { SidecarHistory } from "../core/history";
 import { readPageMetrics } from "../core/metrics";
-import { addStroke, emptySidecar } from "../core/schema";
+import { addStroke, emptySidecar, eraseStrokeAt } from "../core/schema";
 import { loadSidecar, saveSidecar } from "../core/sidecar";
-import type { InkSidecar, InkStroke, OverlayContext } from "../core/types";
+import type { InkPoint, InkSidecar, InkStroke, OverlayContext, StrokeStyle } from "../core/types";
 import { ViewerObserver } from "./viewer";
+
+export interface SessionOptions {
+  autosaveInterval?: () => number;
+  style?: () => StrokeStyle;
+}
 
 export class PdfSession {
   private viewer: ViewerObserver | null = null;
-  private data: InkSidecar;
+  private history: SidecarHistory;
   private destroyed = false;
   private dirty = false;
   private revision = 0;
@@ -15,24 +21,26 @@ export class PdfSession {
   private savePromise: Promise<boolean> | null = null;
 
   constructor(private app: App, readonly file: TFile, private root: HTMLElement,
-    private autosaveInterval: () => number = () => 1000) {
-    this.data = emptySidecar(file.path);
+    private options: SessionOptions = {}) {
+    this.history = new SidecarHistory(emptySidecar(file.path));
     void this.initialize();
   }
 
   private async initialize() {
     try {
       const [bytes, loaded] = await Promise.all([
-        this.app.vault.readBinary(this.file),
-        loadSidecar(this.app.vault.adapter, this.file.path)
+        this.app.vault.readBinary(this.file), loadSidecar(this.app.vault.adapter, this.file.path)
       ]);
       const metrics = await readPageMetrics(bytes);
       if (this.destroyed) return;
-      this.data = loaded.data;
+      this.history = new SidecarHistory(loaded.data);
       const context: OverlayContext = {
-        getStrokes: (page) => this.data.pages.find((item) => item.page === page)?.strokes ?? [],
-        addStroke: (page, stroke) => this.addStroke(page, stroke),
-        currentStyle: () => ({ tool: "pen", color: "#d20f39", width: 2.5, opacity: 1 })
+        getStrokes: (page) => this.history.value.pages.find((item) => item.page === page)?.strokes ?? [],
+        addStroke: (page, stroke) => this.commit(addStroke(this.history.value, page, stroke)),
+        eraseAt: (page, point, radius) => this.commit(eraseStrokeAt(this.history.value, page, point, radius)),
+        currentStyle: () => this.options.style?.() ?? {
+          tool: "pen", color: "#d20f39", width: 2.5, opacity: 1
+        }
       };
       this.viewer = new ViewerObserver(this.root, metrics, context);
     } catch (error) {
@@ -40,8 +48,26 @@ export class PdfSession {
     }
   }
 
-  private addStroke(pageNumber: number, stroke: InkStroke) {
-    this.data = addStroke(this.data, pageNumber, stroke);
+  private commit(next: InkSidecar) {
+    if (!this.history.commit(next)) return;
+    this.revision++;
+    this.dirty = true;
+    this.viewer?.refresh();
+    this.scheduleSave();
+  }
+
+  undo() {
+    if (this.history.undo()) this.commitHistory();
+  }
+
+  redo() {
+    if (this.history.redo()) this.commitHistory();
+  }
+
+  canUndo() { return this.history.canUndo(); }
+  canRedo() { return this.history.canRedo(); }
+
+  private commitHistory() {
     this.revision++;
     this.dirty = true;
     this.viewer?.refresh();
@@ -54,7 +80,7 @@ export class PdfSession {
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
       void this.save();
-    }, Math.max(100, this.autosaveInterval()));
+    }, Math.max(100, this.options.autosaveInterval?.() ?? 1000));
   }
 
   save(): Promise<boolean> {
@@ -65,13 +91,11 @@ export class PdfSession {
     }
     if (!this.dirty) return Promise.resolve(true);
     const revision = this.revision;
-    const snapshot = this.data;
+    const snapshot = this.history.value;
     this.savePromise = this.writeSnapshot(snapshot, revision).then((saved) => {
       if (saved && this.dirty && !this.destroyed) this.scheduleSave();
       return saved;
-    }).finally(() => {
-      this.savePromise = null;
-    });
+    }).finally(() => { this.savePromise = null; });
     return this.savePromise;
   }
 
@@ -86,9 +110,7 @@ export class PdfSession {
     }
   }
 
-  snapshot(): InkSidecar {
-    return this.data;
-  }
+  snapshot(): InkSidecar { return this.history.value; }
 
   async close() {
     if (this.destroyed) return;

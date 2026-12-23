@@ -1,3 +1,4 @@
+import { strokeHitTest } from "./geometry";
 import type { InkPage, InkPoint, InkSidecar, InkStroke } from "./types";
 
 export function sidecarPath(pdfPath: string): string {
@@ -16,6 +17,19 @@ export function addStroke(data: InkSidecar, pageNumber: number, stroke: InkStrok
     ? data.pages.map((item) => item.page === pageNumber ? page : item)
     : [...data.pages, page].sort((a, b) => a.page - b.page);
   return { ...data, pages };
+}
+
+export function eraseStrokeAt(data: InkSidecar, pageNumber: number, point: InkPoint, radius: number): InkSidecar {
+  const page = data.pages.find((item) => item.page === pageNumber);
+  if (!page) return data;
+  for (let index = page.strokes.length - 1; index >= 0; index--) {
+    if (!strokeHitTest(page.strokes[index], point, radius)) continue;
+    const strokes = page.strokes.filter((_, itemIndex) => itemIndex !== index);
+    const pages = data.pages.map((item) => item.page === pageNumber ? { ...item, strokes } : item)
+      .filter((item) => item.strokes.length > 0);
+    return { ...data, pages };
+  }
+  return data;
 }
 
 export function serializeSidecar(data: InkSidecar): string {

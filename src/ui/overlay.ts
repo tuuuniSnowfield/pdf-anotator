@@ -1,13 +1,14 @@
 import { PageViewport, viewportForRect } from "../core/geometry";
 import type { InkPoint, InkStroke, OverlayContext, PageMetrics } from "../core/types";
+import { InkInput } from "./input";
 import { drawInkStroke } from "./render";
 
 export class InkOverlay {
   readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private resize: ResizeObserver;
+  private input: InkInput;
   private viewport: PageViewport | null = null;
-  private activeId: number | null = null;
   private activeStroke: InkStroke | null = null;
   private width = 0;
   private height = 0;
@@ -24,11 +25,14 @@ export class InkOverlay {
     const ctx = this.canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D is unavailable");
     this.ctx = ctx;
-    this.canvas.addEventListener("pointerdown", this.onDown);
-    this.canvas.addEventListener("pointermove", this.onMove);
-    this.canvas.addEventListener("pointerup", this.onUp);
-    this.canvas.addEventListener("pointercancel", this.onCancel);
-    this.canvas.addEventListener("lostpointercapture", this.onLostCapture);
+    this.input = new InkInput(this.canvas, {
+      toPoint: (event) => this.toPoint(event),
+      currentStyle: () => this.context.currentStyle(),
+      addStroke: (stroke) => this.context.addStroke(this.pageNumber, stroke),
+      eraseAt: (point, radius) => this.context.eraseAt(this.pageNumber, point, radius),
+      setActiveStroke: (stroke) => { this.activeStroke = stroke; },
+      repaint: () => this.repaint()
+    });
     this.resize = new ResizeObserver(() => this.sync());
     this.resize.observe(source);
     this.sync();
@@ -69,61 +73,9 @@ export class InkOverlay {
     return [x, y, Math.min(1, Math.max(0, event.pressure || 0.5))];
   }
 
-  private onDown = (event: PointerEvent) => {
-    if (event.pointerType !== "pen") return;
-    if (this.activeId !== null) {
-      this.finish(true);
-      return;
-    }
-    const point = this.toPoint(event);
-    if (!point) return;
-    event.preventDefault();
-    this.activeId = event.pointerId;
-    this.canvas.setPointerCapture(event.pointerId);
-    this.activeStroke = { ...this.context.currentStyle(), tool: "pen", points: [point] };
-    this.repaint();
-  };
-
-  private onMove = (event: PointerEvent) => {
-    if (event.pointerId !== this.activeId) return;
-    event.preventDefault();
-    const point = this.toPoint(event);
-    if (point) this.activeStroke?.points.push(point);
-    this.repaint();
-  };
-
-  private onUp = (event: PointerEvent) => {
-    if (event.pointerId !== this.activeId) return;
-    const point = this.toPoint(event);
-    if (point) this.activeStroke?.points.push(point);
-    this.finish(false);
-  };
-
-  private onCancel = (event: PointerEvent) => {
-    if (event.pointerId === this.activeId) this.finish(true);
-  };
-
-  private onLostCapture = (event: PointerEvent) => {
-    if (event.pointerId === this.activeId) this.finish(true);
-  };
-
-  private finish(cancelled: boolean) {
-    const id = this.activeId;
-    const stroke = this.activeStroke;
-    this.activeId = null;
-    this.activeStroke = null;
-    if (id !== null && this.canvas.hasPointerCapture(id)) this.canvas.releasePointerCapture(id);
-    if (!cancelled && stroke && stroke.points.length > 0) this.context.addStroke(this.pageNumber, stroke);
-    this.repaint();
-  }
-
   destroy() {
+    this.input.destroy();
     this.resize.disconnect();
-    this.canvas.removeEventListener("pointerdown", this.onDown);
-    this.canvas.removeEventListener("pointermove", this.onMove);
-    this.canvas.removeEventListener("pointerup", this.onUp);
-    this.canvas.removeEventListener("pointercancel", this.onCancel);
-    this.canvas.removeEventListener("lostpointercapture", this.onLostCapture);
     this.canvas.remove();
   }
 }

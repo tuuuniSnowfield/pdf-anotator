@@ -11,7 +11,7 @@ export interface InkStroke {
   points: InkPoint[];
 }
 
-export type StrokeStyle = Omit<InkStroke, "points">;
+export type StrokeStyle = Omit<InkStroke, "points" | "tool"> & { tool: Tool };
 
 export interface InkPage {
   page: number;
@@ -32,5 +32,6 @@ export interface PageMetrics {
 export interface OverlayContext {
   getStrokes(page: number): InkStroke[];
   addStroke(page: number, stroke: InkStroke): void;
+  eraseAt(page: number, point: InkPoint, radius: number): void;
   currentStyle(): StrokeStyle;
 }

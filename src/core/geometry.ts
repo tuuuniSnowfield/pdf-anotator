@@ -1,4 +1,4 @@
-import type { PageMetrics } from "./types";
+import type { InkPoint, InkStroke, PageMetrics } from "./types";
 
 export type Transform = [number, number, number, number, number, number];
 
@@ -56,4 +56,21 @@ export function viewportForRect(metrics: PageMetrics, width: number): PageViewpo
   const baseWidth = rotated ? y1 - y0 : x1 - x0;
   if (width <= 0 || baseWidth <= 0) throw new Error("Invalid PDF page dimensions");
   return new PageViewport(metrics.viewBox, width / baseWidth, metrics.rotation);
+}
+
+export function strokeHitTest(stroke: InkStroke, point: InkPoint, radius: number): boolean {
+  const threshold = radius + stroke.width / 2;
+  return stroke.points.some((pointA, index) => {
+    const pointB = stroke.points[Math.min(index + 1, stroke.points.length - 1)];
+    return distanceToSegment(point, pointA, pointB) <= threshold;
+  });
+}
+
+function distanceToSegment(point: InkPoint, a: InkPoint, b: InkPoint): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1,
+    ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / lengthSquared));
+  return Math.hypot(point[0] - (a[0] + t * dx), point[1] - (a[1] + t * dy));
 }
