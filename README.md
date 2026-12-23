@@ -6,11 +6,11 @@ Ink on PDF is a desktop-only Obsidian plugin for drawing with a stylus or finger
 
 ```sh
 npm install --no-package-lock
-npm run build
-npm test
+npm run verify
+npm run package
 ```
 
-Copy `manifest.json`, `main.js`, and `styles.css` to `<vault>/.obsidian/plugins/ink-on-pdf/` after building. The only runtime dependency is `pdf-lib`; the other packages are build/test tools. The manifest declares `isDesktopOnly: true`, semantic version `1.0.0`, and stable Obsidian APIs only.
+Install the generated `dist/ink-on-pdf/` directory as `<vault>/.obsidian/plugins/ink-on-pdf/`. The only runtime dependency is `pdf-lib`; the other packages are build/test tools. Version `1.1.0` targets the latest stable Obsidian API, `1.16.0`, declares `isDesktopOnly: true`, and uses stable APIs only. CI and manual-tag workflows upload the same installable directory as an artifact; they do not publish automatically.
 
 ## Drawing and touch
 
@@ -56,7 +56,7 @@ Each PDF `folder/notes.pdf` has an optional master sidecar at `folder/notes.pdf.
 - Each point is `[x, y, pressure]`. `x` and `y` use the page crop box and rotation, not screen pixels; pressure is from 0 to 1.
 - Points are ordered along the stroke. No export hashes, editor state, or plugin-specific fields are added to this JSON.
 
-The sidecar is the durable, human-readable master; the original PDF is never modified during drawing. Saves are debounced (1 second by default) and flushed when a PDF leaf closes. Reopening loads and repaints the sidecar. A missing sidecar starts empty; a corrupt or locked sidecar produces an Obsidian Notice and is never silently replaced. This documented schema is intended to outlive the plugin.
+The sidecar is the durable, human-readable master; the original PDF is never modified during drawing. Saves are debounced (1 second by default), written to a sibling temporary file, and atomically renamed over the master. Close flushing is idempotent and retryable; failed sessions remain tracked instead of being discarded. Reopening loads and repaints the sidecar. A missing sidecar starts empty; a corrupt or locked sidecar produces an Obsidian Notice and is never silently replaced. This documented schema is intended to outlive the plugin.
 
 ## PDF export and batch delta
 
@@ -65,6 +65,10 @@ The sidecar is the durable, human-readable master; the original PDF is never mod
 Export uses `pdf-lib` to create native ISO 32000 `/Subtype /Ink` annotations with `/InkList`, `/C`, `/BS /W`, `/Rect`, and opacity (`/CA`). The source bytes are not overwritten. Pressure remains in the sidecar; native InkList has no per-point pressure channel, so exported annotations use the stroke width.
 
 Successful exports store a SHA-256 content hash per sidecar in the plugin's own `data.json`, not in the sidecar. Batch skips an unchanged sidecar when its destination already exists; changed content, a missing destination, or a changed output path is exported again. Failed exports do not advance the hash. **Auto-burn on file close** is off by default; when enabled, a successfully flushed PDF with a sidecar is exported to the same batch destination and hash state.
+
+## Validation limits
+
+Automated checks cover the core algorithms, atomic-write failure behavior, task ordering, and real PDF fixtures. They do not replace a real Obsidian smoke test, touchscreen testing, or external PDF-reader testing. Obsidian's public `onunload()` signature is synchronous: close operations are awaited inside the plugin, but the host may not wait for the returned promise during application quit. Leaf-close flushing is awaited; application-quit behavior is an explicit manual test in `TEST PLAN.md`.
 
 ## Engineering and scope
 

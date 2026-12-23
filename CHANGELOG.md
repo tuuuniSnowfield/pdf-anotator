@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Target the latest stable Obsidian API (`1.16.0`) and retain desktop-only, stable-API usage.
+- Write sidecars through sibling temporary files and atomic rename, preserving the original on failure.
+- Make close flushing idempotent and retryable, serialize workspace refreshes, and await auto-burn callbacks.
+- Retain failed sessions for retry and route viewer/lifecycle failures to user-facing Notices.
+- Add rotated/crop-box/multi-page PDF fixtures and direct batch delta/collision regression tests.
+- Add `npm run verify`, an installable `dist/ink-on-pdf` package, a tracked minified `main.js`, and CI/manual-tag artifact workflows.
+
 ## 1.0.0
 
 - M1: added MutationObserver PDF page overlays, pdf.js-compatible coordinate conversion, and pen drawing.

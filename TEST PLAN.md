@@ -1,6 +1,12 @@
 # Ink on PDF — manual test plan
 
-Use Obsidian on a desktop touchscreen (Surface or tablet PC) with a stylus. Create a vault containing `notes.pdf` (at least three pages, with text at the top and bottom) and `second.pdf` (one page). Keep a backup of both PDFs. Build and install the plugin, then reload Obsidian between independent cases. Expected results below are requirements, not optional suggestions.
+Use the newest stable Obsidian (`1.16.0`) on a desktop touchscreen (Surface or tablet PC) with a stylus. Create a vault containing `notes.pdf` (at least three pages, with text at the top and bottom) and `second.pdf` (one page). Keep a backup of both PDFs. Run `npm run verify && npm run package`, install `dist/ink-on-pdf/` as `.obsidian/plugins/ink-on-pdf/`, and reload Obsidian between independent cases. Expected results below are requirements, not optional suggestions.
+
+## Release candidate setup
+
+1. Confirm the manifest reports plugin `1.1.0` and minimum Obsidian `1.16.0`; verify the plugin enables without console errors.
+2. Open `notes.pdf` and confirm the toolbar appears and the built-in viewer is unchanged apart from the transparent ink overlays.
+3. Download the CI `ink-on-pdf` artifact on a clean machine and repeat this setup to verify the packaged `main.js` is complete.
 
 ## M1 — overlay and pen
 
@@ -14,6 +20,7 @@ Use Obsidian on a desktop touchscreen (Surface or tablet PC) with a stylus. Crea
 2. Open `notes.pdf.ink.json` beside the PDF. Verify `version: 1`, `pdf: "notes.pdf"`, page numbers 1 and 2, and points shaped as `[x, y, pressure]` with no extra fields.
 3. Close and reopen the PDF. Verify both strokes repaint in their original positions. Draw again, close the leaf immediately, reopen, and verify the final stroke was flushed.
 4. Temporarily make a copy with invalid JSON as `second.pdf.ink.json`, open `second.pdf`, and verify a Notice appears and the invalid file is unchanged.
+5. Draw and immediately quit Obsidian, then reopen the vault. Verify whether the host waited for the asynchronous close flush; also close the leaf before quitting and confirm that path always preserves the stroke. Check that no `.tmp-*` files remain after successful saves or failed replacements.
 
 ## M3 — history and eraser
 
@@ -51,4 +58,5 @@ Use Obsidian on a desktop touchscreen (Surface or tablet PC) with a stylus. Crea
 
 1. Lock a sidecar or destination where the OS permits it, draw/export, and verify a user-facing Notice appears and the original sidecar remains intact.
 2. Verify the manifest says desktop-only, no mobile build is needed, no network requests occur, and no shapes, images, text boxes, collaboration, or extra runtime libraries are present.
-3. Run `npm run build` and `npm test`; require a successful build and all unit tests to pass before release.
+3. Run `npm run verify && npm run package`; require a successful build, all unit/integration tests, project checks, and a complete `dist/ink-on-pdf/` bundle before release.
+4. Test the exported copy in Obsidian, a browser PDF.js viewer, Acrobat, and the OS default reader; record any reader that does not render native Ink or highlighter opacity correctly.
