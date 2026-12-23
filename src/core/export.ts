@@ -21,6 +21,12 @@ export function outputPath(pdfPath: string, folder: string, pattern: string): st
   return output;
 }
 
+export function claimOutputPath(claimed: Map<string, string>, destination: string, pdfPath: string): void {
+  const previous = claimed.get(destination);
+  if (previous) throw new Error(`Duplicate destination also used by ${previous}`);
+  claimed.set(destination, pdfPath);
+}
+
 export function normalizeFolder(folder: string): string {
   const parts = folder.replace(/\\/g, "/").split("/").filter(Boolean);
   if (parts.some((part) => part === "." || part === "..")) {
