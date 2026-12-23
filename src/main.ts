@@ -9,20 +9,20 @@ import { notifyError } from "./ui/errors";
 import { exportCurrent } from "./ui/export-command";
 import { InkSettingsTab } from "./ui/settings";
 import { PdfSession } from "./ui/session";
+import type { InkToolbar } from "./ui/toolbar";
 import { createInkToolbar } from "./ui/toolbar-factory";
 
 export default class InkOnPdfPlugin extends Plugin {
   private sessions = new Map<WorkspaceLeaf, PdfSession>();
+  private toolbars = new Map<WorkspaceLeaf, InkToolbar>();
   private inkSettings = normalizeSettings(null);
   private style: StrokeStyle = { tool: "pen", color: "#d20f39", width: 2.5, opacity: 1 };
-  private toolbar: ReturnType<typeof createInkToolbar> | null = null;
   private penSeen = false;
   private refreshQueue = new TaskQueue();
   private unloading = false;
   private flush = () => {
     for (const session of this.sessions.values()) void session.flush();
   };
-
   async onload() {
     this.inkSettings = normalizeSettings(await this.loadData());
     this.registerEvent(this.app.workspace.on("layout-change", () => { void this.requestRefresh(); }));
@@ -47,42 +47,34 @@ export default class InkOnPdfPlugin extends Plugin {
       void this.saveSettings();
       new Notice(`Ink input mode: ${inputMode}`);
     } });
-    this.toolbar = createInkToolbar({
-      getStyle: () => this.style,
-      setStyle: (style) => { this.style = style; },
-      getSession: () => this.activeSession(),
-      settings: this.inkSettings,
-      onSettings: (patch) => this.updateSettings(patch)
-    });
     this.addSettingTab(new InkSettingsTab(this.app, this, this));
     this.app.workspace.onLayoutReady(() => { void this.requestRefresh(); });
     window.addEventListener("beforeunload", this.flush);
   }
-
   private requestRefresh(): Promise<void> {
     return this.refreshQueue.add(() => this.refresh()).catch((error) => {
       notifyError("Ink on PDF could not refresh PDF sessions", error);
     });
   }
-
   private saveSettings() { return this.saveData(this.inkSettings); }
   getSettings(): InkSettings { return this.inkSettings; }
-
   async saveHashes(exportHashes: Record<string, string>) {
     this.inkSettings = { ...this.inkSettings, exportHashes };
     await this.saveSettings();
   }
-
   updateSettings(patch: Partial<InkSettings>) {
     this.inkSettings = normalizeSettings({ ...this.inkSettings, ...patch });
     void this.saveSettings();
     this.applySettings();
   }
-
   private applySettings() {
     for (const session of this.sessions.values()) session.setHidden(this.inkSettings.hideInk);
     this.syncTouchActions();
-    this.toolbar?.refresh();
+    this.refreshToolbars();
+  }
+
+  private refreshToolbars() {
+    for (const toolbar of this.toolbars.values()) toolbar.refresh();
   }
 
   private syncTouchActions() {
@@ -91,7 +83,7 @@ export default class InkOnPdfPlugin extends Plugin {
 
   private setTool(tool: StrokeStyle["tool"]) {
     this.style = { ...this.style, tool, opacity: tool === "highlighter" ? 0.35 : 1 };
-    this.toolbar?.refresh();
+    this.refreshToolbars();
   }
 
   private activeSession() {
@@ -110,33 +102,46 @@ export default class InkOnPdfPlugin extends Plugin {
     for (const [leaf, session] of [...this.sessions]) {
       if (!session.closed && leaves.includes(leaf) && session.file.path === this.fileFor(leaf)?.path) continue;
       const saved = await session.close();
+      this.toolbars.get(leaf)?.destroy();
+      this.toolbars.delete(leaf);
       if (saved || this.unloading) this.sessions.delete(leaf);
     }
     if (this.unloading) return;
     leaves = this.app.workspace.getLeavesOfType("pdf");
     for (const leaf of leaves) {
       if (this.sessions.has(leaf)) continue;
-      const file = this.fileFor(leaf);
-      if (file) this.sessions.set(leaf, new PdfSession(this.app, file, leaf.view.containerEl, {
+      const view = leaf.view;
+      if (!(view instanceof FileView) || !view.file) continue;
+      const file = view.file;
+      let toolbar: InkToolbar | null = null;
+      const session = new PdfSession(this.app, file, view.contentEl, {
         autosaveInterval: () => this.inkSettings.autosaveInterval,
         style: () => this.style,
         inputMode: () => this.inkSettings.inputMode,
         penSeen: () => this.penSeen,
         markPenSeen: () => { this.penSeen = true; this.syncTouchActions(); },
         hideInk: () => this.inkSettings.hideInk,
-        onChange: () => this.toolbar?.refresh(),
+        onChange: () => toolbar?.refresh(),
         onClose: () => autoBurn(this.app, file.path, this)
-      }));
+      });
+      toolbar = createInkToolbar({
+        host: view.contentEl,
+        getStyle: () => this.style,
+        setStyle: (style) => { this.style = style; this.refreshToolbars(); },
+        getSession: () => session
+      });
+      this.sessions.set(leaf, session);
+      this.toolbars.set(leaf, toolbar);
     }
     this.syncTouchActions();
-    this.toolbar?.setVisible(leaves.length > 0);
-    this.toolbar?.refresh();
+    this.refreshToolbars();
   }
 
   async onunload() {
     this.unloading = true;
     window.removeEventListener("beforeunload", this.flush);
-    this.toolbar?.destroy();
+    for (const toolbar of this.toolbars.values()) toolbar.destroy();
+    this.toolbars.clear();
     for (const [leaf, session] of [...this.sessions]) {
       if (await session.close()) this.sessions.delete(leaf);
     }

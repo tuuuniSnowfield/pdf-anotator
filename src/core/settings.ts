@@ -1,7 +1,5 @@
 import type { InputMode } from "./types";
 
-export interface ToolbarPosition { x: number; y: number }
-
 export interface InkSettings {
   inputMode: InputMode;
   exportFolder: string;
@@ -9,8 +7,6 @@ export interface InkSettings {
   autoBurn: boolean;
   autosaveInterval: number;
   hideInk: boolean;
-  toolbarPosition: ToolbarPosition;
-  toolbarCollapsed: boolean;
   exportHashes: Record<string, string>;
 }
 
@@ -21,15 +17,12 @@ export const DEFAULT_SETTINGS: InkSettings = {
   autoBurn: false,
   autosaveInterval: 1000,
   hideInk: false,
-  toolbarPosition: { x: 16, y: 16 },
-  toolbarCollapsed: false,
   exportHashes: {}
 };
 
 export function normalizeSettings(value: Partial<InkSettings> | null | undefined): InkSettings {
   const input = value ?? {};
   const mode = input.inputMode;
-  const position = input.toolbarPosition;
   return {
     inputMode: mode === "pen" || mode === "finger" ? mode : "auto",
     exportFolder: typeof input.exportFolder === "string"
@@ -39,11 +32,6 @@ export function normalizeSettings(value: Partial<InkSettings> | null | undefined
     autoBurn: input.autoBurn === true,
     autosaveInterval: finiteNumber(input.autosaveInterval, 1000, 250, 60000),
     hideInk: input.hideInk === true,
-    toolbarPosition: {
-      x: finiteNumber(position?.x, 16, 0, 100000),
-      y: finiteNumber(position?.y, 16, 0, 100000)
-    },
-    toolbarCollapsed: input.toolbarCollapsed === true,
     exportHashes: stringRecord(input.exportHashes)
   };
 }

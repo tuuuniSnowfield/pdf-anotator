@@ -1,6 +1,6 @@
 # Ink on PDF
 
-Ink on PDF is a desktop-only Obsidian plugin for drawing with a stylus or finger over the built-in PDF.js viewer. It provides pen, highlighter, whole-stroke eraser, undo/redo, local JSON sidecars, and native PDF Ink export. It does not replace or fork the viewer and makes no runtime network requests.
+Ink on PDF is a desktop-only Obsidian plugin for drawing with a mouse, stylus, or finger over the built-in PDF.js viewer. It provides pen, highlighter, whole-stroke eraser, undo/redo, local JSON sidecars, and native PDF Ink export. It does not replace or fork the viewer and makes no runtime network requests.
 
 ## Build, test, and install
 
@@ -10,14 +10,14 @@ npm run verify
 npm run package
 ```
 
-Install the generated `dist/ink-on-pdf/` directory as `<vault>/.obsidian/plugins/ink-on-pdf/`. The only runtime dependency is `pdf-lib`; the other packages are build/test tools. Version `1.1.0` targets the latest stable Obsidian API, `1.16.0`, declares `isDesktopOnly: true`, and uses stable APIs only. CI and manual-tag workflows upload the same installable directory as an artifact; they do not publish automatically.
+Install the generated `dist/ink-on-pdf/` directory as `<vault>/.obsidian/plugins/ink-on-pdf/`. The only runtime dependency is `pdf-lib`; the other packages are build/test tools. Version `1.2.0` targets the latest stable Obsidian API, `1.16.0`, declares `isDesktopOnly: true`, and uses stable APIs only. CI and manual-tag workflows upload the same installable directory as an artifact; they do not publish automatically.
 
 ## Drawing and touch
 
-The floating toolbar contains Pen, Highlighter, Eraser, Undo, Redo, five color dots, and a width slider. Drag its empty area to move it; the position and collapsed FAB state are saved. All controls have at least 44px hit targets.
+Each open PDF leaf has a docked toolbar directly above the built-in viewer. It contains Pen, Highlighter, Eraser, Undo, Redo, five color dots, and a width slider. All controls have at least 44px hit targets.
 
-- **Auto** (default): pen input always draws with pressure-sensitive width. Touch draws only until a pen has been seen in the plugin session; afterwards pen takes priority.
-- **Pen only** and **Finger only** restrict drawing to that pointer type. Other input remains available to the viewer.
+- **Auto** (default): mouse and pen input draw. Pen input uses pressure-sensitive width. Touch draws only until a pen has been seen in the plugin session; afterwards pen takes priority.
+- **Pen only** and **Finger only** restrict drawing to that pointer type. Mouse draws only in Auto; other input remains available to the viewer.
 - A second pointer cancels the active stroke without saving a partial stroke, releases capture, and passes the gesture through for viewer scroll/zoom.
 - The pen barrel button (`buttons === 32`) temporarily invokes the eraser. Hover input is ignored; drawing uses pointerdown/move/up and pointer capture.
 - Highlighters are semi-transparent. Same-style paths are composited together on screen and in export to avoid overlap darkening.

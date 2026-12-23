@@ -17,7 +17,7 @@ export class InkSettingsTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.createEl("h2", { text: "Ink on PDF" });
     new Setting(containerEl).setName("Input mode")
-      .setDesc("Auto gives a seen pen priority over touch; Pen only and Finger only restrict input.")
+      .setDesc("Auto allows mouse and gives a seen pen priority over touch; other modes restrict input.")
       .addDropdown((dropdown) => dropdown
         .addOption("auto", "Auto").addOption("pen", "Pen only").addOption("finger", "Finger only")
         .setValue(this.host.getSettings().inputMode)

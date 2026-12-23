@@ -5,43 +5,35 @@
 .ink-on-pdf-overlay {
   position: absolute;
   z-index: 20;
+  display: block;
+  margin: 0;
+  pointer-events: auto;
   touch-action: none;
 }
 
 .ink-toolbar {
-  position: fixed;
-  z-index: 1000;
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
+  position: relative;
+  z-index: 30;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px;
+  border-bottom: 1px solid var(--background-modifier-border);
   background: var(--background-primary);
-  box-shadow: 0 2px 12px var(--background-modifier-box-shadow);
   user-select: none;
 }
 
-.ink-toolbar[hidden],
-.ink-toolbar-panel[hidden] {
-  display: none;
-}
-
-.ink-toolbar-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  background: var(--background-primary);
-}
-
 .ink-toolbar-controls {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
 }
 
 .ink-toolbar-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
@@ -64,14 +56,8 @@
   cursor: default;
 }
 
-.ink-toolbar-fab {
-  width: 44px;
-  height: 44px;
-  padding: 0 !important;
-  font-size: 20px;
-}
-
 .ink-color-dot {
+  flex: 0 0 44px;
   width: 44px;
   padding: 0 !important;
   color: transparent !important;
@@ -92,5 +78,6 @@
 
 .ink-width-row input {
   min-width: 120px;
+  max-width: 180px;
   min-height: 44px;
 }

@@ -1,18 +1,20 @@
 # Ink on PDF — manual test plan
 
-Use the newest stable Obsidian (`1.16.0`) on a desktop touchscreen (Surface or tablet PC) with a stylus. Create a vault containing `notes.pdf` (at least three pages, with text at the top and bottom) and `second.pdf` (one page). Keep a backup of both PDFs. Run `npm run verify && npm run package`, install `dist/ink-on-pdf/` as `.obsidian/plugins/ink-on-pdf/`, and reload Obsidian between independent cases. Expected results below are requirements, not optional suggestions.
+Use the newest stable Obsidian (`1.16.0`) on a desktop touchscreen (Surface or tablet PC) with a stylus and a mouse. Create a vault containing `notes.pdf` (at least three pages, with text at the top and bottom) and `second.pdf` (one page). Keep a backup of both PDFs. Run `npm run verify && npm run package`, install `dist/ink-on-pdf/` as `.obsidian/plugins/ink-on-pdf/`, and reload Obsidian between independent cases. Expected results below are requirements, not optional suggestions.
 
 ## Release candidate setup
 
-1. Confirm the manifest reports plugin `1.1.0` and minimum Obsidian `1.16.0`; verify the plugin enables without console errors.
-2. Open `notes.pdf` and confirm the toolbar appears and the built-in viewer is unchanged apart from the transparent ink overlays.
-3. Download the CI `ink-on-pdf` artifact on a clean machine and repeat this setup to verify the packaged `main.js` is complete.
+1. Confirm the manifest reports plugin `1.2.0` and minimum Obsidian `1.16.0`; verify the plugin enables without console errors.
+2. Open `notes.pdf` and confirm one docked toolbar appears directly above the PDF viewer. Confirm the built-in viewer is unchanged apart from the toolbar and transparent ink overlays.
+3. Open `second.pdf` in another leaf and verify that leaf gets its own toolbar above its own viewer.
+4. Download the CI `ink-on-pdf` artifact on a clean machine and repeat this setup to verify the packaged `main.js` is complete.
 
 ## M1 — overlay and pen
 
 1. Open `notes.pdf`, select **Pen**, and draw a diagonal line on page 1 with the stylus.
-2. Verify the line appears above the PDF content, follows the stylus, and has pressure-dependent width. Touch and mouse must not create pen strokes in Pen only mode.
-3. Scroll and zoom to 50%, 100%, and 200%. Verify the line stays attached to the same PDF coordinates and remains on page 1 when pages 2 and 3 are rendered.
+2. Verify the line appears above the PDF content, follows the stylus, and has pressure-dependent width.
+3. In **Auto**, draw with the mouse and verify a visible stroke follows the pointer and is saved.
+4. In **Pen only**, verify touch and mouse do not create strokes. Scroll and zoom to 50%, 100%, and 200%; verify existing ink stays attached to the same PDF coordinates and remains on page 1 when pages 2 and 3 render.
 
 ## M2 — sidecar persistence
 
@@ -28,12 +30,12 @@ Use the newest stable Obsidian (`1.16.0`) on a desktop touchscreen (Surface or t
 2. Select **Eraser** and click directly on one stroke, then drag across the other. Verify each hit removes the entire stroke, not just the touched segment; clicking empty space changes nothing.
 3. Start a pen stroke, hold the barrel button while moving over an existing stroke, release it, and finish the gesture. Verify temporary erasing occurs and no unintended partial pen stroke is saved.
 
-## M4 — touch policy and toolbar
+## M4 — touch policy and docked toolbar
 
-1. Set **Input mode** to **Auto**. With no pen used since plugin load, draw with one finger; verify touch ink works. Use the pen once, then try touch again; verify touch no longer draws and pen still does.
-2. Set **Pen only** and verify finger scroll/zoom reaches the viewer without ink. Set **Finger only** and verify finger draws while pen does not.
+1. Set **Input mode** to **Auto**. With no pen used since plugin load, draw with one finger; verify touch ink works. Use the pen once, then try touch again; verify touch no longer draws and pen still does. Verify mouse still draws in Auto.
+2. Set **Pen only** and verify finger and mouse input reach the viewer without ink. Set **Finger only** and verify finger draws while pen and mouse do not.
 3. In Auto or Finger only, start a one-finger stroke and land a second finger before lifting. Verify the first stroke is canceled completely, no partial sidecar stroke appears, and the two-finger gesture scrolls/zooms the viewer. Repeat with pen plus touch.
-4. Drag the toolbar by its empty area, collapse it to the FAB, and reload Obsidian. Verify position and collapsed state persist. Verify every button, color dot, and slider is usable by touch and highlighter overlaps do not darken.
+4. With two PDF leaves open, verify each toolbar stays directly above its own viewer during scrolling and zooming and its controls affect only that leaf. Verify every button, color dot, and slider is usable by touch and highlighter overlaps do not darken.
 
 ## M5 — single-file native export
 
