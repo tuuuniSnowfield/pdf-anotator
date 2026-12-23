@@ -2,6 +2,7 @@ import { FileView, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { nextInputMode } from "./core/input";
 import { InkSettings, normalizeSettings } from "./core/settings";
 import type { StrokeStyle } from "./core/types";
+import { exportSession } from "./ui/export";
 import { PdfSession } from "./ui/session";
 import { InkToolbar } from "./ui/toolbar";
 
@@ -24,6 +25,9 @@ export default class InkOnPdfPlugin extends Plugin {
     this.addCommand({ id: "ink-pen", name: "Use ink pen", callback: () => this.setTool("pen") });
     this.addCommand({ id: "ink-eraser", name: "Toggle ink eraser", callback: () => {
       this.setTool(this.style.tool === "eraser" ? "pen" : "eraser");
+    } });
+    this.addCommand({ id: "ink-export", name: "Export current PDF with ink", callback: () => {
+      void this.exportCurrent();
     } });
     this.addCommand({ id: "ink-input-mode", name: "Cycle ink input mode", callback: () => {
       const inputMode = nextInputMode(this.settings.inputMode);
@@ -55,6 +59,21 @@ export default class InkOnPdfPlugin extends Plugin {
         void this.saveSettings();
       }
     });
+  }
+
+  private async exportCurrent() {
+    const session = this.activeSession();
+    if (!session) {
+      new Notice("Open a PDF before exporting ink.");
+      return;
+    }
+    try {
+      const result = await exportSession(this.app, session, this.settings);
+      new Notice(`Ink exported to ${result.path}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      new Notice(`Ink export failed: ${message}`);
+    }
   }
 
   private saveSettings() { return this.saveData(this.settings); }
