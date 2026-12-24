@@ -1,10 +1,11 @@
 import type { App, TFile } from "obsidian";
 import { SidecarHistory } from "../core/history";
 import { readPageMetrics } from "../core/metrics";
-import { addStroke, emptySidecar, eraseStrokeAt } from "../core/schema";
+import { emptySidecar } from "../core/schema";
 import { loadSidecar, saveSidecar } from "../core/sidecar";
-import type { InkSidecar, OverlayContext } from "../core/types";
+import type { InkSidecar } from "../core/types";
 import { notifyError } from "./errors";
+import { createSessionContext } from "./session-context";
 import type { SessionOptions } from "./session-options";
 import { ViewerObserver } from "./viewer";
 
@@ -32,17 +33,8 @@ export class PdfSession {
       const metrics = await readPageMetrics(bytes);
       if (this.destroyed) return;
       this.history = new SidecarHistory(loaded.data);
-      const context: OverlayContext = {
-        getStrokes: (page) => this.history.value.pages.find((item) => item.page === page)?.strokes ?? [],
-        addStroke: (page, stroke) => this.commit(addStroke(this.history.value, page, stroke)),
-        eraseAt: (page, point, radius) => this.commit(eraseStrokeAt(this.history.value, page, point, radius)),
-        currentStyle: () => this.options.style?.() ?? {
-          tool: "pen", color: "#d20f39", width: 2.5, opacity: 1
-        },
-        inputMode: () => this.options.inputMode?.() ?? "auto",
-        penSeen: () => this.options.penSeen?.() ?? false,
-        markPenSeen: () => this.options.markPenSeen?.()
-      };
+      const context = createSessionContext(this.app, this.options,
+        () => this.history.value, (next) => this.commit(next));
       this.viewer = new ViewerObserver(this.root, metrics, context,
         (error) => notifyError(`Ink on PDF viewer ${this.file.path}`, error));
       this.viewer.setHidden(this.options.hideInk?.() ?? false);
@@ -52,6 +44,7 @@ export class PdfSession {
   }
 
   private commit(next: InkSidecar) {
+    if (this.destroyed) return;
     if (this.history.commit(next)) this.changed();
   }
 

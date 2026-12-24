@@ -1,5 +1,6 @@
 import type { OverlayContext, PageMetrics } from "../core/types";
 import { InkOverlay } from "./overlay";
+import { PDF_PAGE_SELECTOR, PDF_VIEWER_SELECTOR, pdfPageNumber } from "./viewer-contract";
 
 export class ViewerObserver {
   private observer: MutationObserver;
@@ -33,14 +34,14 @@ export class ViewerObserver {
   }
 
   private scan() {
-    const viewers = Array.from(this.root.querySelectorAll<HTMLElement>(".pdf-viewer"));
-    if (this.root.matches(".pdf-viewer")) viewers.unshift(this.root);
+    const viewers = Array.from(this.root.querySelectorAll<HTMLElement>(PDF_VIEWER_SELECTOR));
+    if (this.root.matches(PDF_VIEWER_SELECTOR)) viewers.unshift(this.root);
     for (const viewer of viewers) {
       if (this.viewers.has(viewer)) continue;
       this.viewers.add(viewer);
       this.observer.observe(viewer, { childList: true, subtree: true });
     }
-    const pages = Array.from(this.root.querySelectorAll<HTMLElement>(".pdf-page"));
+    const pages = Array.from(this.root.querySelectorAll<HTMLElement>(PDF_PAGE_SELECTOR));
     const seen = new Set<HTMLElement>();
     pages.forEach((page, index) => {
       seen.add(page);
@@ -57,7 +58,7 @@ export class ViewerObserver {
       }
       previous?.destroy();
       this.pages.delete(page);
-      const number = Number.parseInt(page.dataset.pageNumber ?? "", 10) || index + 1;
+      const number = pdfPageNumber(page.dataset.pageNumber, index + 1);
       const metrics = this.metrics[number - 1];
       if (!metrics) return;
       const overlay = new InkOverlay(source, page, number, metrics, this.context);

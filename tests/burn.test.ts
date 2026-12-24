@@ -40,6 +40,9 @@ describe("native Ink PDF export", () => {
     const second = annotations!.lookup(1, PDFDict);
     expect(second.lookup(PDFName.of("CA"), PDFNumber).asNumber()).toBe(0.35);
     expect(second.lookup(PDFName.of("C"), PDFArray).lookup(0, PDFNumber).asNumber()).toBeCloseTo(0.949, 2);
+    const rect = second.lookup(PDFName.of("Rect"), PDFArray);
+    const height = rect.lookup(3, PDFNumber).asNumber() - rect.lookup(1, PDFNumber).asNumber();
+    expect(height / 2).toBeGreaterThanOrEqual(highlight.width);
   });
 
   it("rejects a sidecar page missing from the PDF", async () => {

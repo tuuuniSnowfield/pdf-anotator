@@ -33,15 +33,37 @@ export async function saveSidecar(store: TextStore, pdfPath: string, data: InkSi
   const path = sidecarPath(pdfPath);
   const raw = serializeSidecar(data);
   if (!store.rename) throw new Error("Atomic sidecar writes require vault rename support");
+  if (!store.remove) throw new Error("Sidecar replacement requires vault remove support");
   const temporary = `${path}.tmp-${temporarySuffix()}`;
+  let backup: string | null = null;
   try {
     await store.write(temporary, raw);
-    await store.rename(temporary, path);
+    if (await store.exists(path)) {
+      backup = `${path}.bak-${temporarySuffix()}`;
+      await store.rename(path, backup);
+    }
+    try {
+      await store.rename(temporary, path);
+    } catch (error) {
+      if (backup) await restoreBackup(store, backup, path);
+      throw error;
+    }
+    if (backup) await store.remove(backup).catch(() => undefined);
+    return raw;
   } catch (error) {
-    if (store.remove) await store.remove(temporary).catch(() => undefined);
+    await store.remove(temporary).catch(() => undefined);
     throw error;
   }
-  return raw;
+}
+
+async function restoreBackup(store: TextStore, backup: string, path: string): Promise<void> {
+  try {
+    if (!store.rename) throw new Error("Vault rename support is unavailable during rollback");
+    await store.rename(backup, path);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Save failed and rollback failed; previous sidecar is preserved at ${backup}: ${message}`);
+  }
 }
 
 function temporarySuffix(): string {

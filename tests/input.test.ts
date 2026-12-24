@@ -2,11 +2,18 @@ import { describe, expect, it } from "vitest";
 import { allowsPointer, nextInputMode } from "../src/core/input";
 import { normalizeSettings } from "../src/core/settings";
 
-describe("touch input policy", () => {
+describe("pointer input policy", () => {
   it("gives pen priority in Auto mode", () => {
     expect(allowsPointer("auto", "touch", false)).toBe(true);
     expect(allowsPointer("auto", "touch", true)).toBe(false);
     expect(allowsPointer("auto", "pen", true)).toBe(true);
+  });
+
+  it("allows mouse only in Auto mode", () => {
+    expect(allowsPointer("auto", "mouse", false)).toBe(true);
+    expect(allowsPointer("auto", "mouse", true)).toBe(true);
+    expect(allowsPointer("pen", "mouse", false)).toBe(false);
+    expect(allowsPointer("finger", "mouse", false)).toBe(false);
   });
 
   it("honors Pen only and Finger only modes", () => {
@@ -14,7 +21,6 @@ describe("touch input policy", () => {
     expect(allowsPointer("pen", "pen", false)).toBe(true);
     expect(allowsPointer("finger", "touch", true)).toBe(true);
     expect(allowsPointer("finger", "pen", false)).toBe(false);
-    expect(allowsPointer("auto", "mouse", false)).toBe(false);
   });
 
   it("cycles modes and normalizes persisted settings", () => {

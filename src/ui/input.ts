@@ -1,4 +1,5 @@
 import { allowsPointer } from "../core/input";
+import { isStrokeTool } from "../core/style";
 import type { InkPoint, InkStroke, InputMode, StrokeStyle } from "../core/types";
 import { GestureGuard } from "./gesture";
 
@@ -38,9 +39,10 @@ export class InkInput {
   private restingTouchAction() {
     return allowsPointer(this.context.inputMode(), "touch", this.context.penSeen()) ? "none" : "pan-x pan-y pinch-zoom";
   }
-
   private onDown = (event: PointerEvent) => {
     if (event.pointerType === "pen") this.context.markPenSeen();
+    const style = this.context.currentStyle();
+    if (!isStrokeTool(style.tool)) return;
     const allowed = allowsPointer(this.context.inputMode(), event.pointerType, this.context.penSeen());
     if (this.activeId !== null || allowed) {
       if (this.gesture.add(event.pointerId)) {
@@ -54,9 +56,8 @@ export class InkInput {
       this.gesture.remove(event.pointerId);
       return;
     }
-    const style = this.context.currentStyle();
-    event.preventDefault();
     this.canvas.style.touchAction = "none";
+    event.preventDefault(); event.stopPropagation();
     this.activeId = event.pointerId;
     this.canvas.setPointerCapture(event.pointerId);
     this.style = style;
@@ -75,7 +76,6 @@ export class InkInput {
     };
     this.context.setActiveStroke(this.stroke);
   }
-
   private onMove = (event: PointerEvent) => {
     if (this.gesture.passedThrough || event.pointerId !== this.activeId) return;
     const point = this.context.toPoint(event);
