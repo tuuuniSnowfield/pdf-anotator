@@ -6,6 +6,8 @@
 - Remove toolbar position and collapsed-state persistence.
 - Support current Obsidian PDF.js containers and data-numbered pages while retaining legacy selectors.
 - Enable mouse drawing in Auto mode and make overlay pointer handling explicit.
+- Size Ink annotation rectangles so PDF.js preserves wide pen and highlighter strokes.
+- Keep accepted drawing pointerdown events from triggering Obsidian's annotation popups.
 - Update regression tests, the manual test plan, and installable release metadata.
 
 ## 1.1.0

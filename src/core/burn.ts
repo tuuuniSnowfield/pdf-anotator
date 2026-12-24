@@ -49,7 +49,7 @@ function strokeBounds(strokes: InkStroke[]): [number, number, number, number] {
   let padding = 0;
   for (const stroke of strokes) {
     if (stroke.points.length === 0) throw new Error("Cannot export an empty stroke");
-    padding = Math.max(padding, stroke.width / 2);
+    padding = Math.max(padding, stroke.width);
     for (const point of stroke.points) {
       minX = Math.min(minX, point[0]);
       minY = Math.min(minY, point[1]);

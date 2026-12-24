@@ -55,7 +55,7 @@ export class InkInput {
       return;
     }
     const style = this.context.currentStyle();
-    event.preventDefault();
+    event.preventDefault(); event.stopPropagation();
     this.canvas.style.touchAction = "none";
     this.activeId = event.pointerId;
     this.canvas.setPointerCapture(event.pointerId);

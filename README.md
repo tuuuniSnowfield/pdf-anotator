@@ -10,7 +10,7 @@ npm run verify
 npm run package
 ```
 
-Install the generated `dist/ink-on-pdf/` directory as `<vault>/.obsidian/plugins/ink-on-pdf/`. The only runtime dependency is `pdf-lib`; the other packages are build/test tools. Version `1.2.0` targets the latest stable Obsidian API, `1.16.0`, declares `isDesktopOnly: true`, and uses stable APIs only. CI and manual-tag workflows upload the same installable directory as an artifact; they do not publish automatically.
+Install the generated `dist/ink-on-pdf/` directory as `<vault>/.obsidian/plugins/ink-on-pdf/`. The only runtime dependency is `pdf-lib`; the other packages are build/test tools. Version `1.2.0` targets Obsidian `1.16.x` with the stable `1.16.0` API, declares `isDesktopOnly: true`, and uses stable APIs only. CI and manual-tag workflows upload the same installable directory as an artifact; they do not publish automatically.
 
 ## Drawing and touch
 

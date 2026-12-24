@@ -1,6 +1,6 @@
 # Ink on PDF — manual test plan
 
-Use the newest stable Obsidian (`1.16.0`) on a desktop touchscreen (Surface or tablet PC) with a stylus and a mouse. Create a vault containing `notes.pdf` (at least three pages, with text at the top and bottom) and `second.pdf` (one page). Keep a backup of both PDFs. Run `npm run verify && npm run package`, install `dist/ink-on-pdf/` as `.obsidian/plugins/ink-on-pdf/`, and reload Obsidian between independent cases. Expected results below are requirements, not optional suggestions.
+Use the newest stable Obsidian (`1.16.2` or newer) on a desktop touchscreen (Surface or tablet PC) with a stylus and a mouse. Create a vault containing `notes.pdf` (at least three pages, with text at the top and bottom) and `second.pdf` (one page). Keep a backup of both PDFs. Run `npm run verify && npm run package`, install `dist/ink-on-pdf/` as `.obsidian/plugins/ink-on-pdf/`, and reload Obsidian between independent cases. Expected results below are requirements, not optional suggestions.
 
 ## Release candidate setup
 
@@ -15,6 +15,7 @@ Use the newest stable Obsidian (`1.16.0`) on a desktop touchscreen (Surface or t
 2. Verify the line appears above the PDF content, follows the stylus, and has pressure-dependent width.
 3. In **Auto**, draw with the mouse and verify a visible stroke follows the pointer and is saved.
 4. In **Pen only**, verify touch and mouse do not create strokes. Scroll and zoom to 50%, 100%, and 200%; verify existing ink stays attached to the same PDF coordinates and remains on page 1 when pages 2 and 3 render.
+5. Click once with **Pen** over an existing PDF annotation. Verify a small ink dot is created and Obsidian's built-in annotation popup does not open.
 
 ## M2 — sidecar persistence
 
@@ -40,7 +41,7 @@ Use the newest stable Obsidian (`1.16.0`) on a desktop touchscreen (Surface or t
 ## M5 — single-file native export
 
 1. Draw pen and highlighter strokes on `notes.pdf`, then run **Export current PDF with ink**.
-2. Verify `notes annotated.pdf` is created beside `notes.pdf`, the original bytes/timestamp are unchanged, and the copy opens with visible Ink annotations in a PDF reader that supports ISO Ink.
+2. Verify `notes annotated.pdf` is created beside `notes.pdf`, the original bytes/timestamp are unchanged, and the copy opens with visible Ink annotations in a PDF reader that supports ISO Ink. A wide horizontal highlighter must remain wide, not collapse to a thin line.
 3. Inspect the copy with a PDF object inspector: verify `/Subtype /Ink`, `/InkList`, `/C`, `/BS /W`, `/Rect`, and `/CA` exist. Delete or rename the source PDF and verify export fails with a Notice rather than silently succeeding.
 
 ## M6 — pages and settings
