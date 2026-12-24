@@ -7,6 +7,7 @@ class MemoryStore implements TextStore {
   files = new Map<string, string>();
   renames: [string, string][] = [];
   failRename = false;
+  failReplacement = false;
   async exists(path: string) { return this.files.has(path); }
   async read(path: string) {
     const value = this.files.get(path);
@@ -17,6 +18,8 @@ class MemoryStore implements TextStore {
   async rename(oldPath: string, newPath: string) {
     this.renames.push([oldPath, newPath]);
     if (this.failRename) throw new Error("rename failed");
+    if (this.failReplacement && oldPath.includes(".tmp-")) throw new Error("replace failed");
+    if (this.files.has(newPath)) throw new Error("Destination file already exists");
     const value = this.files.get(oldPath);
     if (value === undefined) throw new Error("missing temporary file");
     this.files.delete(oldPath);
@@ -36,10 +39,19 @@ describe("ink sidecars", () => {
     const raw = serializeSidecar(data);
     expect(sidecarPath("folder/notes.pdf")).toBe("folder/notes.pdf.ink.json");
     expect(JSON.parse(raw)).toEqual({
-      version: 1, pdf: "notes.pdf",
-      pages: [{ page: 1, strokes: [{ ...stroke }] }]
+      version: 2, pdf: "notes.pdf",
+      pages: [{ page: 1, strokes: [{ ...stroke }], shapes: [], texts: [], highlights: [] }]
     });
     expect(parseSidecar(raw)).toEqual(data);
+  });
+
+  it("migrates version-1 sidecars without losing strokes", () => {
+    const legacy = JSON.stringify({ version: 1, pdf: "notes.pdf",
+      pages: [{ page: 1, strokes: [stroke] }] });
+    expect(parseSidecar(legacy)).toEqual({
+      version: 2, pdf: "notes.pdf",
+      pages: [{ page: 1, strokes: [stroke], shapes: [], texts: [], highlights: [] }]
+    });
   });
 
   it("loads a missing sidecar as empty and saves a reloadable copy", async () => {
@@ -60,6 +72,27 @@ describe("ink sidecars", () => {
     expect(store.renames[0][0]).toMatch(/^notes\.pdf\.ink\.json\.tmp-/);
     expect(store.renames[0][1]).toBe("notes.pdf.ink.json");
     expect(store.files.has(store.renames[0][0])).toBe(false);
+  });
+
+  it("replaces an existing sidecar without destination-exists errors", async () => {
+    const store = new MemoryStore();
+    const original = addStroke(emptySidecar("notes.pdf"), 1, stroke);
+    await saveSidecar(store, "notes.pdf", original);
+    const updated = addStroke(original, 1, { ...stroke, color: "#1769aa" });
+    await saveSidecar(store, "notes.pdf", updated);
+    expect((await loadSidecar(store, "notes.pdf")).data).toEqual(updated);
+    expect([...store.files.keys()].some((path) => path.includes(".tmp-") || path.includes(".bak-"))).toBe(false);
+  });
+
+  it("restores the previous sidecar when installing the temp file fails", async () => {
+    const store = new MemoryStore();
+    const original = addStroke(emptySidecar("notes.pdf"), 1, stroke);
+    await saveSidecar(store, "notes.pdf", original);
+    store.failReplacement = true;
+    const updated = addStroke(original, 1, { ...stroke, color: "#1769aa" });
+    await expect(saveSidecar(store, "notes.pdf", updated)).rejects.toThrow("replace failed");
+    expect((await loadSidecar(store, "notes.pdf")).data).toEqual(original);
+    expect([...store.files.keys()].some((path) => path.includes(".tmp-") || path.includes(".bak-"))).toBe(false);
   });
 
   it("preserves the original and cleans up when replacement fails", async () => {

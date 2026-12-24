@@ -56,6 +56,22 @@
   cursor: default;
 }
 
+.ink-toolbar-row[hidden] {
+  display: none;
+}
+
+.ink-font-row input {
+  width: 80px;
+  min-height: 44px;
+}
+
+.ink-text-modal-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .ink-color-dot {
   flex: 0 0 44px;
   width: 44px;

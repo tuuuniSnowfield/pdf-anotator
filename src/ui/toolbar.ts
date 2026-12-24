@@ -11,6 +11,9 @@ export class InkToolbar {
   private undoButton: HTMLButtonElement;
   private redoButton: HTMLButtonElement;
   private widthInput: HTMLInputElement;
+  private widthRow: HTMLElement;
+  private fontSizeInput: HTMLInputElement;
+  private fontRow: HTMLElement;
   private toolButtons: Map<Tool, HTMLButtonElement>;
   private colorButtons: Map<string, HTMLButtonElement>;
 
@@ -21,6 +24,9 @@ export class InkToolbar {
     this.undoButton = controls.undoButton;
     this.redoButton = controls.redoButton;
     this.widthInput = controls.widthInput;
+    this.widthRow = controls.widthRow;
+    this.fontSizeInput = controls.fontSizeInput;
+    this.fontRow = controls.fontRow;
     this.element.className = "ink-toolbar";
     this.element.setAttribute("role", "toolbar");
     this.element.setAttribute("aria-label", "Ink on PDF");
@@ -34,6 +40,9 @@ export class InkToolbar {
     for (const [tool, button] of this.toolButtons) button.classList.toggle("active", style.tool === tool);
     for (const [color, button] of this.colorButtons) button.classList.toggle("active", style.color === color);
     this.widthInput.value = String(style.width);
+    this.widthRow.hidden = style.tool === "text" || style.tool === "text-highlighter";
+    this.fontSizeInput.value = String(style.fontSize ?? 14);
+    this.fontRow.hidden = style.tool !== "text";
     this.undoButton.disabled = !this.options.canUndo();
     this.redoButton.disabled = !this.options.canRedo();
   }

@@ -1,5 +1,6 @@
 import { FileView, Notice, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 import { nextInputMode } from "./core/input";
+import { styleForTool } from "./core/style";
 import { InkSettings, normalizeSettings } from "./core/settings";
 import { TaskQueue } from "./core/task-queue";
 import type { StrokeStyle } from "./core/types";
@@ -72,30 +73,24 @@ export default class InkOnPdfPlugin extends Plugin {
     this.syncTouchActions();
     this.refreshToolbars();
   }
-
   private refreshToolbars() {
     for (const toolbar of this.toolbars.values()) toolbar.refresh();
   }
-
   private syncTouchActions() {
     for (const session of this.sessions.values()) session.syncTouchAction();
   }
-
   private setTool(tool: StrokeStyle["tool"]) {
-    this.style = { ...this.style, tool, opacity: tool === "highlighter" ? 0.35 : 1 };
+    this.style = styleForTool(this.style, tool);
     this.refreshToolbars();
   }
-
   private activeSession() {
     const leaf = this.app.workspace.activeLeaf;
     const session = leaf ? this.sessions.get(leaf) : undefined;
     return session && !session.closed ? session : undefined;
   }
-
   private fileFor(leaf: WorkspaceLeaf): TFile | null {
     return leaf.view instanceof FileView ? leaf.view.file : null;
   }
-
   private async refresh() {
     if (this.unloading) return;
     let leaves = this.app.workspace.getLeavesOfType("pdf");

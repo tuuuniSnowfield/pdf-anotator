@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Add rectangle and ellipse tools with drag previews, whole-item erasing, undo/redo, and native Square/Circle export.
+- Add text boxes with an Obsidian input dialog, stored line wrapping, font sizing, and native FreeText appearances.
+- Add true PDF text-layer highlighting with DOM rectangles, PDF QuadPoints, and native Highlight export.
+- Introduce sidecar schema version 2 with validated shapes, texts, and highlights while preserving version-1 stroke migration.
+- Replace existing sidecars through temporary files, backups, and rollback to avoid destination-exists failures on repeated saves.
+- Ignore late input/dialog commits after leaf close and expand renderer, schema, input, and persistence regression tests.
+
 ## 1.2.0
 
 - Replace the floating draggable toolbar and FAB with one docked toolbar directly above each PDF leaf.

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { InkStroke, InputMode, StrokeStyle } from "../src/core/types";
+import type { InkStroke, InputMode, StrokeStyle, Tool } from "../src/core/types";
 import { InkInput, InputContext } from "../src/ui/input";
 
 type Handler = (event: PointerEvent) => void;
 
-function harness(mode: InputMode) {
+function harness(mode: InputMode, tool: Tool = "pen") {
   const listeners = new Map<string, Handler>();
   const canvas = {
     style: { touchAction: "", pointerEvents: "" },
@@ -14,7 +14,7 @@ function harness(mode: InputMode) {
     hasPointerCapture: () => false
   } as unknown as HTMLCanvasElement;
   const strokes: InkStroke[] = [];
-  const style: StrokeStyle = { tool: "pen", color: "#d20f39", width: 2.5, opacity: 1 };
+  const style: StrokeStyle = { tool, color: "#d20f39", width: 2.5, opacity: 1 };
   const context: InputContext = {
     toPoint: (event) => [event.clientX, event.clientY, event.pressure],
     currentStyle: () => style,
@@ -55,6 +55,14 @@ describe("InkInput viewer event isolation", () => {
     const { input, fire, strokes } = harness("pen");
     const down = fire("pointerdown");
     expect(down.preventDefault).not.toHaveBeenCalled();
+    expect(down.stopPropagation).not.toHaveBeenCalled();
+    expect(strokes).toHaveLength(0);
+    input.destroy();
+  });
+
+  it("ignores the newer annotation tools", () => {
+    const { input, fire, strokes } = harness("auto", "rectangle");
+    const down = fire("pointerdown");
     expect(down.stopPropagation).not.toHaveBeenCalled();
     expect(strokes).toHaveLength(0);
     input.destroy();

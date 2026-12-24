@@ -1,92 +1,78 @@
 import { strokeHitTest } from "./geometry";
-import type { InkPage, InkPoint, InkSidecar, InkStroke } from "./types";
+import { quadBounds } from "./items";
+import type { Bounds, InkPage, InkPoint, InkShape, InkSidecar, InkStroke, InkText, TextHighlight } from "./types";
+
+export { parseSidecar, serializeSidecar } from "./schema-codec";
 
 export function sidecarPath(pdfPath: string): string {
   return `${pdfPath}.ink.json`;
 }
 
 export function emptySidecar(pdfPath: string): InkSidecar {
-  return { version: 1, pdf: pdfPath.split("/").pop() ?? pdfPath, pages: [] };
+  return { version: 2, pdf: pdfPath.split("/").pop() ?? pdfPath, pages: [] };
+}
+
+export function emptyPage(page: number): InkPage {
+  return { page, strokes: [], shapes: [], texts: [], highlights: [] };
 }
 
 export function addStroke(data: InkSidecar, pageNumber: number, stroke: InkStroke): InkSidecar {
   const copy = { ...stroke, points: stroke.points.map((p) => [...p] as InkPoint) };
+  return updatePage(data, pageNumber, (page) => ({ ...page, strokes: [...page.strokes, copy] }));
+}
+
+export function addShape(data: InkSidecar, pageNumber: number, shape: InkShape): InkSidecar {
+  const copy = { ...shape, bounds: [...shape.bounds] as Bounds };
+  return updatePage(data, pageNumber, (page) => ({ ...page, shapes: [...page.shapes, copy] }));
+}
+
+export function addText(data: InkSidecar, pageNumber: number, text: InkText): InkSidecar {
+  const copy = { ...text, lines: [...text.lines], bounds: [...text.bounds] as Bounds };
+  return updatePage(data, pageNumber, (page) => ({ ...page, texts: [...page.texts, copy] }));
+}
+
+export function addTextHighlight(data: InkSidecar, pageNumber: number, highlight: TextHighlight): InkSidecar {
+  const copy = { ...highlight, quads: [...highlight.quads] };
+  return updatePage(data, pageNumber, (page) => ({ ...page, highlights: [...page.highlights, copy] }));
+}
+
+function updatePage(data: InkSidecar, pageNumber: number, update: (page: InkPage) => InkPage): InkSidecar {
   const existing = data.pages.find((page) => page.page === pageNumber);
-  const page = { page: pageNumber, strokes: [...(existing?.strokes ?? []), copy] };
+  const updated = update(existing ?? emptyPage(pageNumber));
   const pages = existing
-    ? data.pages.map((item) => item.page === pageNumber ? page : item)
-    : [...data.pages, page].sort((a, b) => a.page - b.page);
+    ? data.pages.map((page) => page.page === pageNumber ? updated : page)
+    : [...data.pages, updated].sort((a, b) => a.page - b.page);
   return { ...data, pages };
 }
 
 export function eraseStrokeAt(data: InkSidecar, pageNumber: number, point: InkPoint, radius: number): InkSidecar {
   const page = data.pages.find((item) => item.page === pageNumber);
   if (!page) return data;
-  for (let index = page.strokes.length - 1; index >= 0; index--) {
-    if (!strokeHitTest(page.strokes[index], point, radius)) continue;
-    const strokes = page.strokes.filter((_, itemIndex) => itemIndex !== index);
-    const pages = data.pages.map((item) => item.page === pageNumber ? { ...item, strokes } : item)
-      .filter((item) => item.strokes.length > 0);
-    return { ...data, pages };
-  }
+  const strokes = eraseLast(page.strokes, (stroke) => strokeHitTest(stroke, point, radius));
+  if (strokes) return replacePage(data, page, { ...page, strokes });
+  const shapes = eraseLast(page.shapes, (shape) => inside(point, shape.bounds, radius));
+  if (shapes) return replacePage(data, page, { ...page, shapes });
+  const texts = eraseLast(page.texts, (text) => inside(point, text.bounds, radius));
+  if (texts) return replacePage(data, page, { ...page, texts });
+  const highlights = eraseLast(page.highlights, (highlight) => inside(point, quadBounds(highlight.quads), radius));
+  if (highlights) return replacePage(data, page, { ...page, highlights });
   return data;
 }
 
-export function serializeSidecar(data: InkSidecar): string {
-  const normalized: InkSidecar = {
-    version: 1,
-    pdf: data.pdf,
-    pages: data.pages.map((page) => ({
-      page: page.page,
-      strokes: page.strokes.map((stroke) => ({
-        tool: stroke.tool, color: stroke.color, width: stroke.width,
-        opacity: stroke.opacity,
-        points: stroke.points.map((p) => [p[0], p[1], p[2]] as InkPoint)
-      }))
-    }))
-  };
-  return `${JSON.stringify(normalized, null, 2)}\n`;
+function eraseLast<T>(items: T[], hit: (item: T) => boolean): T[] | null {
+  for (let index = items.length - 1; index >= 0; index--) {
+    if (hit(items[index])) return items.filter((_, itemIndex) => itemIndex !== index);
+  }
+  return null;
 }
 
-export function parseSidecar(raw: string): InkSidecar {
-  const value = record(JSON.parse(raw));
-  if (value.version !== 1 || typeof value.pdf !== "string" || !Array.isArray(value.pages)) invalid();
-  return { version: 1, pdf: value.pdf, pages: value.pages.map(parsePage) };
+function replacePage(data: InkSidecar, previous: InkPage, page: InkPage): InkSidecar {
+  const pages = data.pages.map((item) => item.page === previous.page ? page : item)
+    .filter((item) => item.strokes.length + item.shapes.length + item.texts.length + item.highlights.length > 0);
+  return { ...data, pages };
 }
 
-function parsePage(value: unknown): InkPage {
-  const page = record(value);
-  if (typeof page.page !== "number" || !Number.isInteger(page.page) || page.page < 1 ||
-    !Array.isArray(page.strokes)) invalid();
-  return { page: page.page, strokes: page.strokes.map(parseStroke) };
-}
-
-function parseStroke(value: unknown): InkStroke {
-  const stroke = record(value);
-  if ((stroke.tool !== "pen" && stroke.tool !== "highlighter") ||
-    typeof stroke.color !== "string" || typeof stroke.width !== "number" ||
-    !Number.isFinite(stroke.width) || stroke.width <= 0 ||
-    typeof stroke.opacity !== "number" || !Number.isFinite(stroke.opacity) ||
-    stroke.opacity < 0 || stroke.opacity > 1 || !Array.isArray(stroke.points) ||
-    stroke.points.length === 0) invalid();
-  return {
-    tool: stroke.tool, color: stroke.color, width: stroke.width,
-    opacity: stroke.opacity, points: stroke.points.map(parsePoint)
-  };
-}
-
-function parsePoint(value: unknown): InkPoint {
-  if (!Array.isArray(value) || value.length !== 3 ||
-    !value.every((part) => typeof part === "number" && Number.isFinite(part)) ||
-    value[2] < 0 || value[2] > 1) invalid();
-  return [value[0], value[1], value[2]];
-}
-
-function record(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) invalid();
-  return value as Record<string, unknown>;
-}
-
-function invalid(): never {
-  throw new Error("Invalid ink sidecar schema");
+function inside(point: InkPoint, bounds: Bounds, radius: number): boolean {
+  return point[0] >= bounds[0] - radius && point[0] <= bounds[2] + radius &&
+    point[1] >= bounds[1] - radius && point[1] <= bounds[3] + radius;
 }

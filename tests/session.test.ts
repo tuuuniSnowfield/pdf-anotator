@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("obsidian", () => ({
   Notice: class {
     constructor(message: string) { mocks.notices.push(message); }
-  }
+  },
+  Modal: class {}
 }));
 
 vi.mock("../src/core/metrics", () => ({ readPageMetrics: async () => [] }));
@@ -55,6 +56,7 @@ async function makeSession(options: SessionOptions = {}) {
     write: async (path, data) => { files.set(path, data); },
     rename: async (oldPath, newPath) => {
       if (state.failRename) throw new Error("locked");
+      if (files.has(newPath)) throw new Error("Destination file already exists");
       const value = files.get(oldPath);
       if (value === undefined) throw new Error("missing temporary file");
       files.delete(oldPath);
@@ -96,5 +98,25 @@ describe("PdfSession close integration", () => {
     expect(await session.close()).toBe(true);
     expect(files.has("notes.pdf.ink.json")).toBe(true);
     expect(closed).toBe(1);
+  });
+
+  it("saves repeated revisions when the sidecar destination already exists", async () => {
+    const { session, context, files } = await makeSession();
+    context.addStroke(1, stroke);
+    expect(await session.flush()).toBe(true);
+    context.addStroke(1, { ...stroke, color: "#1769aa" });
+    expect(await session.flush()).toBe(true);
+    const saved = JSON.parse(files.get("notes.pdf.ink.json")!);
+    expect(saved.pages[0].strokes).toHaveLength(2);
+    expect([...files.keys()].some((path) => path.includes(".tmp-") || path.includes(".bak-"))).toBe(false);
+  });
+
+  it("ignores late text or tool commits after the leaf closes", async () => {
+    const { session, context, files } = await makeSession();
+    expect(await session.close()).toBe(true);
+    context.addStroke(1, stroke);
+    context.addText(1, { lines: ["late"], color: "#202124", opacity: 1, fontSize: 14, bounds: [0, 0, 50, 50] });
+    expect(await session.flush()).toBe(true);
+    expect(files.has("notes.pdf.ink.json")).toBe(false);
   });
 });
